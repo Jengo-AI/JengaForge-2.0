@@ -1,11 +1,102 @@
-<div align="center">
+# JengaForge
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**JengaForge** is a construction-grade AI toolbox in the **Bunifu Suite**, built around the Swahili verb *jenga* (to build, to construct). It consolidates 12 integrated workspaces for learning AI, engineering prompts and context, remixing visuals, generating interfaces, coordinating autonomous tasks, sharing local builds and physical books, analyzing creator metrics, and collecting payments.
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Documentation Index
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+| Document | Scope |
+|---|---|
+| [`DESIGN.md`](./DESIGN.md) | Jengo AI Design Language v1.0 tokens, typography, hazard stripe, component anatomy, and voice rules |
+| [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | Full-stack Express + Vite architecture, cross-suite state flow, Gemini API gateway, and security boundaries |
+| [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) | Request/response contracts and error codes for `/api/health` and `/api/ai/*` endpoints |
 
-</div>
+---
+
+## The 12 Workspaces
+
+| # | Workspace | Stage | Purpose | AI / State Backing |
+|---|---|---|---|---|
+| 01 | **PromptSoko** | Build | Prompt & agent skill marketplace | Cross-suite state + KahawaPay settlement |
+| 02 | **SafariLearn** | Build | Beginner-to-Pro AI curriculum | Progress tracking + `/api/ai/safari-tutor` |
+| 03 | **JengaPrompts** | Build | Prompt engineering & A/B studio | `/api/ai/prompt-studio` (`run`, `compare`, `optimize`) |
+| 04 | **VizPrompts Studio** | Build | Visual-to-visual remix studio | Multimodal `/api/ai/viz-remix` + SVG blueprint |
+| 05 | **JengaContext** | Build | Context stack compiler & auditor | `/api/ai/context-compile` + token budgeter |
+| 06 | **JengaUI** | Build | UI/UX generator & TSX exporter | `/api/ai/jenga-ui` + sandboxed `iframe` preview |
+| 07 | **VibeShare KE** | Connect & Ship | Vibecoded & AI project network | Stateful feed, upvotes, and comment threads |
+| 08 | **BookShare KE** | Connect & Ship | Physical book hubs across Kenya | Hub filtering & peer swap tracking |
+| 09 | **BunifuAgent** | Connect & Ship | Creativity & productivity agent | `/api/ai/bunifu-agent` 4-step execution plans |
+| 10 | **DataMambo** | Grow & Get Paid | Social media metrics analyzer | Tabular metrics + `/api/ai/datamambo` |
+| 11 | **KahawaPay** | Grow & Get Paid | Creator payment links & ledger | M-Pesa/Card checkout links + KES ledger |
+| 12 | **PostiFlow** | Grow & Get Paid | Content distribution funnel | 4-stage pipeline + `/api/ai/postiflow` |
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
+- **Backend:** Node.js, Express 4 (`server.ts`), Vite middleware in development
+- **AI SDK:** `@google/genai` (server-side only) running `gemini-4-hydrogen`
+- **Build & Tooling:** Vite 8, `tsx`, TypeScript (`tsc --noEmit`)
+
+---
+
+## Environment Variables
+
+Configure environment secrets via `.env` (see `.env.example`):
+
+```env
+GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+APP_URL="http://localhost:3000"
+PORT=3000
+```
+
+> **Note:** `GEMINI_API_KEY` is read exclusively by `server.ts` on the server and is never exposed to browser bundles.
+
+---
+
+## Local Development & Scripts
+
+```bash
+# Install dependencies
+npm install
+
+# Start full-stack Express + Vite dev server on port 3000
+npm run dev
+
+# Typecheck
+npm run lint
+
+# Build production client bundle into dist/
+npm run build
+
+# Start production server
+NODE_ENV=production npm start
+```
+
+---
+
+## Repository Structure
+
+```text
+.
+├── server.ts                          # Express server, Vite middleware, and /api/ai/* routes
+├── index.html                         # HTML shell & Google Fonts (Space Grotesk, Inter, JetBrains Mono)
+├── metadata.json                      # Applet metadata & server-side Gemini capability declaration
+├── DESIGN.md                          # Jengo AI Design Language v1.0 specification
+├── docs/
+│   ├── SYSTEM_DESIGN.md               # Architecture, state topology, security & deployment
+│   └── API_REFERENCE.md               # REST endpoint contracts & schemas
+└── src/
+    ├── index.css                      # Tailwind v4 theme tokens & hazard stripe utilities
+    ├── main.tsx                       # React entrypoint
+    ├── App.tsx                        # Suite router & shared cross-tool state
+    ├── types/jenga.ts                 # Shared TypeScript interfaces
+    ├── data/seedData.ts               # Seed catalogs, curriculum, metrics & hubs
+    ├── assets/images/                 # Generated static visual assets
+    └── components/
+        ├── JengoIcons.tsx             # Flat line-based construction motif SVG icons
+        ├── ShellLayout.tsx            # Sidebar + 3-zone top bar shell
+        └── sections/                  # All 12 workspace modules + OverviewHub
+```

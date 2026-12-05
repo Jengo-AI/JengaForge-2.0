@@ -1,0 +1,262 @@
+import React, { useState } from "react";
+import { Loader2, Play, Sparkles, SplitSquareHorizontal } from "lucide-react";
+
+export function JengaPrompts() {
+  const [systemPrompt, setSystemPrompt] = useState(
+    "You are a direct, pragmatic Kenyan software architect. Avoid fluff."
+  );
+  const [userPrompt, setUserPrompt] = useState(
+    "Design a 3-tier pricing matrix for {{product}} aimed at {{audience}}. Include KES and USD amounts."
+  );
+  const [variantBPrompt, setVariantBPrompt] = useState(
+    "Draft a concise one-page launch brief for {{product}} targeting {{audience}} with 3 measurable launch KPIs."
+  );
+  const [constraints, setConstraints] = useState(
+    "- Keep output under 220 words.\n- Use clean tabular bullet points.\n- No exclamation points."
+  );
+  const [vars, setVars] = useState<Record<string, string>>({
+    product: "KahawaPay",
+    audience: "Nairobi technical creators",
+  });
+
+  const [mode, setMode] = useState<"single" | "compare">("single");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [outputA, setOutputA] = useState<string | null>(null);
+  const [outputB, setOutputB] = useState<string | null>(null);
+  const [diagnostics, setDiagnostics] = useState<string[]>([]);
+
+  const interpolate = (text: string) => {
+    return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
+  };
+
+  const runPrompt = async (action: "run" | "compare" | "optimize") => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/ai/prompt-studio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: action,
+          systemPrompt,
+          userPrompt: action === "optimize" ? userPrompt : interpolate(userPrompt),
+          variantBPrompt: interpolate(variantBPrompt),
+          constraints,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Prompt run failed.");
+
+      if (action === "optimize") {
+        setSystemPrompt(data.result.optimizedSystem);
+        setUserPrompt(data.result.optimizedPrompt);
+        setConstraints(data.result.optimizedConstraints);
+        setDiagnostics(data.result.diagnostics || []);
+      } else if (action === "compare") {
+        setOutputA(data.outputA);
+        setOutputB(data.outputB);
+      } else {
+        setOutputA(data.output);
+        setOutputB(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run prompt.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#DCDACF] pb-6">
+        <div>
+          <div className="font-mono text-xs uppercase tracking-[0.12em] text-[#6B6A63]">
+            03 · Prompt Engineering
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">
+            JengaPrompts
+          </h1>
+          <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
+            Build layered system instructions, bind live variables, optimize
+            for zero ambiguity, or benchmark Variant A against Variant B.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setMode("single")}
+            className={`px-3.5 py-2 text-xs font-mono uppercase tracking-[0.08em] rounded-[6px] border-2 ${
+              mode === "single"
+                ? "bg-[#0A0A0A] text-[#FFD100] border-[#0A0A0A]"
+                : "bg-transparent text-[#0A0A0A] border-[#DCDACF]"
+            }`}
+          >
+            Single Run
+          </button>
+          <button
+            onClick={() => setMode("compare")}
+            className={`px-3.5 py-2 text-xs font-mono uppercase tracking-[0.08em] rounded-[6px] border-2 inline-flex items-center gap-1.5 ${
+              mode === "compare"
+                ? "bg-[#0A0A0A] text-[#FFD100] border-[#0A0A0A]"
+                : "bg-transparent text-[#0A0A0A] border-[#DCDACF]"
+            }`}
+          >
+            <SplitSquareHorizontal className="w-3.5 h-3.5" />
+            <span>A/B Compare</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Workbench */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Constructor */}
+        <div className="lg:col-span-6 space-y-4 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
+          <div>
+            <label className="block font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63] mb-1.5">
+              System Role
+            </label>
+            <textarea
+              rows={2}
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
+            />
+          </div>
+
+          <div>
+            <label className="block font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63] mb-1.5">
+              {mode === "compare" ? "Variant A Task Prompt" : "Task Prompt"}
+            </label>
+            <textarea
+              rows={4}
+              value={userPrompt}
+              onChange={(e) => setUserPrompt(e.target.value)}
+              className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
+            />
+          </div>
+
+          {mode === "compare" && (
+            <div>
+              <label className="block font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63] mb-1.5">
+                Variant B Task Prompt
+              </label>
+              <textarea
+                rows={4}
+                value={variantBPrompt}
+                onChange={(e) => setVariantBPrompt(e.target.value)}
+                className="w-full px-3 py-2 text-sm font-mono bg-[#FFF6C9]/40 border-2 border-[#0A0A0A] rounded-[6px]"
+              />
+            </div>
+          )}
+
+          <div>
+            <label className="block font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63] mb-1.5">
+              Hard Constraints
+            </label>
+            <textarea
+              rows={3}
+              value={constraints}
+              onChange={(e) => setConstraints(e.target.value)}
+              className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
+            />
+          </div>
+
+          {/* Variables */}
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            {Object.entries(vars).map(([key, val]) => (
+              <div key={key}>
+                <label className="block font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B6A63] mb-1">
+                  {"{{"}
+                  {key}
+                  {"}}"}
+                </label>
+                <input
+                  type="text"
+                  value={val}
+                  onChange={(e) =>
+                    setVars((prev) => ({ ...prev, [key]: e.target.value }))
+                  }
+                  className="w-full px-3 py-1.5 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              onClick={() => runPrompt(mode === "compare" ? "compare" : "run")}
+              disabled={loading}
+              className="px-5 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#FFF6C9] disabled:opacity-60"
+            >
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Play className="w-4 h-4" />
+              )}
+              <span>{mode === "compare" ? "Run A/B Benchmark" : "Execute Prompt"}</span>
+            </button>
+
+            <button
+              onClick={() => runPrompt("optimize")}
+              disabled={loading}
+              className="px-4 py-2.5 bg-[#0A0A0A] text-[#FFD100] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center gap-2 hover:opacity-90 disabled:opacity-60"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Harden &amp; Optimize</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right Output */}
+        <div className="lg:col-span-6 space-y-4">
+          {error && (
+            <div className="p-4 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[8px] text-sm text-[#0A0A0A]">
+              {error}
+            </div>
+          )}
+
+          {diagnostics.length > 0 && (
+            <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#FFF6C9] p-4 space-y-2">
+              <div className="font-mono text-xs uppercase tracking-[0.08em] font-semibold">
+                Optimizer Hardening Notes
+              </div>
+              <ul className="space-y-1 text-sm">
+                {diagnostics.map((d, i) => (
+                  <li key={i}>· {d}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#0A0A0A] text-[#FAF9F5] p-5 min-h-[360px] space-y-4">
+            <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.1em] text-[#FFD100]">
+              <span>{outputB ? "Variant A Output" : "Model Output"}</span>
+              <span className="text-[#DCDACF]">gemini-4-hydrogen</span>
+            </div>
+            {outputA ? (
+              <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                {outputA}
+              </div>
+            ) : (
+              <div className="text-sm text-[#DCDACF]/70">
+                Execute your structured prompt to inspect live output here.
+              </div>
+            )}
+          </div>
+
+          {outputB && (
+            <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#FAF9F5] text-[#0A0A0A] p-5 space-y-3">
+              <div className="font-mono text-xs uppercase tracking-[0.1em] text-[#6B6A63]">
+                Variant B Output
+              </div>
+              <div className="text-sm leading-relaxed whitespace-pre-wrap">
+                {outputB}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public builder profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "PromptListing": {
+      "title": "PromptListing",
+      "description": "PromptSoko marketplace skill or prompt listing.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["Agent Skills", "System Prompts", "Visual Workflows", "Coding"] },
+        "priceKes": { "type": "number" },
+        "priceUsd": { "type": "number" },
+        "sales": { "type": "integer" },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 400 },
+        "promptTemplate": { "type": "string", "minLength": 8, "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "visibility",
+        "title",
+        "category",
+        "priceKes",
+        "priceUsd",
+        "sales",
+        "summary",
+        "promptTemplate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OwnedSkill": {
+      "title": "OwnedSkill",
+      "description": "Unlocked PromptSoko skill owned by a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "priceKes": { "type": "number" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "listingId", "title", "priceKes", "unlockedAt"]
+    },
+    "SafariProgress": {
+      "title": "SafariProgress",
+      "description": "Completion record for a SafariLearn module.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "lessonId", "completed", "updatedAt"]
+    },
+    "ContextBlockDoc": {
+      "title": "ContextBlockDoc",
+      "description": "Saved JengaContext engineering block.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "kind": { "type": "string", "enum": ["System Rules", "Domain Docs", "Few-Shot", "Constraints"] },
+        "weight": { "type": "string", "enum": ["Critical", "High", "Supporting"] },
+        "enabled": { "type": "boolean" },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "kind", "weight", "enabled", "content", "order", "createdAt", "updatedAt"]
+    },
+    "VibeProjectDoc": {
+      "title": "VibeProjectDoc",
+      "description": "VibeShare KE community project post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creator": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "stack": { "type": "string", "enum": ["Gemini", "Next/Vite", "Agents", "Hardware"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 4, "maxLength": 1000 },
+        "demoUrl": { "type": "string", "minLength": 1, "maxLength": 250 },
+        "image": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "upvotes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "creator", "handle", "city", "stack", "visibility", "title", "summary", "demoUrl", "upvotes", "createdAt", "updatedAt"]
+    },
+    "VibeUpvote": {
+      "title": "VibeUpvote",
+      "description": "Single-user upvote marker for VibeShare KE.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "VibeComment": {
+      "title": "VibeComment",
+      "description": "Feedback comment on a VibeShare KE project.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "author": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "author", "visibility", "text", "createdAt"]
+    },
+    "PhysicalBookDoc": {
+      "title": "PhysicalBookDoc",
+      "description": "BookShare KE physical book catalog entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["AI & Systems", "Design", "Business", "Fiction"] },
+        "hub": { "type": "string", "enum": ["Nairobi · Kilimani", "Nairobi · Westlands", "Nairobi · CBD", "Mombasa", "Kisumu"] },
+        "condition": { "type": "string", "enum": ["Mint", "Good", "Well-Read"] },
+        "available": { "type": "boolean" },
+        "borrowerId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "borrower": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "coverImage": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "owner", "visibility", "title", "author", "category", "hub", "condition", "available", "borrowerId", "borrower", "notes", "createdAt", "updatedAt"]
+    },
+    "ChannelMetricDoc": {
+      "title": "ChannelMetricDoc",
+      "description": "DataMambo channel metric snapshot.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["X / Twitter", "LinkedIn", "TikTok", "YouTube", "Instagram"] },
+        "followers": { "type": "integer" },
+        "impressions": { "type": "integer" },
+        "engagementRate": { "type": "number" },
+        "clicks": { "type": "integer" },
+        "conversions": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "platform", "followers", "impressions", "engagementRate", "clicks", "conversions", "updatedAt"]
+    },
+    "PaymentLinkDoc": {
+      "title": "PaymentLinkDoc",
+      "description": "KahawaPay creator checkout link.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "type": { "type": "string", "enum": ["Tip / Kahawa", "Skill Pack", "Workshop", "Retainer"] },
+        "amountKes": { "type": "number" },
+        "amountUsd": { "type": "number" },
+        "rail": { "type": "string", "enum": ["M-Pesa + Card", "M-Pesa STK", "Card / Apple Pay"] },
+        "active": { "type": "boolean" },
+        "paymentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "type", "amountKes", "amountUsd", "rail", "active", "paymentsCount", "createdAt", "updatedAt"]
+    },
+    "LedgerEntryDoc": {
+      "title": "LedgerEntryDoc",
+      "description": "KahawaPay creator settlement ledger entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "payer": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "method": { "type": "string", "enum": ["M-Pesa", "Card", "PromptSoko"] },
+        "amountKes": { "type": "number" },
+        "status": { "type": "string", "enum": ["Settled", "Pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "description", "payer", "method", "amountKes", "status", "createdAt"]
+    },
+    "FunnelItemDoc": {
+      "title": "FunnelItemDoc",
+      "description": "PostiFlow distribution pipeline item.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "stage": { "type": "string", "enum": ["Idea", "Drafting", "Channel Ready", "Shipped"] },
+        "channels": { "type": "array" },
+        "scheduledFor": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "coreCopy": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "stage", "channels", "scheduledFor", "coreCopy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public builder profile."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Private PII isolated to owner."
+    },
+    "/users/{userId}/owned_skills/{skillId}": {
+      "schema": { "$ref": "#/entities/OwnedSkill" },
+      "description": "PromptSoko skills unlocked by user."
+    },
+    "/users/{userId}/safari_progress/{lessonId}": {
+      "schema": { "$ref": "#/entities/SafariProgress" },
+      "description": "SafariLearn module completion records."
+    },
+    "/users/{userId}/context_blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/ContextBlockDoc" },
+      "description": "Saved JengaContext blocks."
+    },
+    "/users/{userId}/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/ChannelMetricDoc" },
+      "description": "User DataMambo channel metrics."
+    },
+    "/users/{userId}/payment_links/{linkId}": {
+      "schema": { "$ref": "#/entities/PaymentLinkDoc" },
+      "description": "KahawaPay creator checkout links."
+    },
+    "/users/{userId}/ledger/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerEntryDoc" },
+      "description": "KahawaPay creator settlement ledger."
+    },
+    "/users/{userId}/funnel_items/{itemId}": {
+      "schema": { "$ref": "#/entities/FunnelItemDoc" },
+      "description": "PostiFlow content distribution pipeline items."
+    },
+    "/prompt_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/PromptListing" },
+      "description": "PromptSoko public prompt & skill catalog."
+    },
+    "/vibe_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/VibeProjectDoc" },
+      "description": "VibeShare KE public vibecoded projects."
+    },
+    "/vibe_projects/{projectId}/upvotes/{uid}": {
+      "schema": { "$ref": "#/entities/VibeUpvote" },
+      "description": "Per-user upvote markers synced atomically with project upvotes."
+    },
+    "/vibe_projects/{projectId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/VibeComment" },
+      "description": "Public builder feedback comments."
+    },
+    "/physical_books/{bookId}": {
+      "schema": { "$ref": "#/entities/PhysicalBookDoc" },
+      "description": "BookShare KE physical book exchange catalog."
+    }
+  }
+}

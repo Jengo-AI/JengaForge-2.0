@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aicreatorske@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprints
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'city', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 80)
+        && (!('city' in data) || isValidString(data.city, 0, 60))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.email, 0, 160)
+        && (!('phone' in data) || isValidString(data.phone, 0, 40))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnedSkill(data) {
+      return data.keys().hasAll(['uid', 'listingId', 'title', 'priceKes', 'unlockedAt'])
+        && data.keys().hasOnly(['uid', 'listingId', 'title', 'priceKes', 'unlockedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidId(data.listingId)
+        && isValidString(data.title, 1, 140)
+        && data.priceKes is number && data.priceKes >= 0 && data.priceKes <= 1000000
+        && data.unlockedAt == request.time;
+    }
+
+    function isValidSafariProgress(data) {
+      return data.keys().hasAll(['uid', 'lessonId', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'lessonId', 'completed', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidId(data.lessonId)
+        && data.completed is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidContextBlock(data) {
+      return data.keys().hasAll(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.title, 1, 120)
+        && data.kind in ['System Rules', 'Domain Docs', 'Few-Shot', 'Constraints']
+        && data.weight in ['Critical', 'High', 'Supporting']
+        && data.enabled is bool
+        && isValidString(data.content, 1, 4000)
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChannelMetric(data) {
+      return data.keys().hasAll(['uid', 'platform', 'followers', 'impressions', 'engagementRate', 'clicks', 'conversions', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'platform', 'followers', 'impressions', 'engagementRate', 'clicks', 'conversions', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.platform in ['X / Twitter', 'LinkedIn', 'TikTok', 'YouTube', 'Instagram']
+        && data.followers is int && data.followers >= 0 && data.followers <= 1000000000
+        && data.impressions is int && data.impressions >= 0 && data.impressions <= 1000000000
+        && data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100
+        && data.clicks is int && data.clicks >= 0 && data.clicks <= 1000000000
+        && data.conversions is int && data.conversions >= 0 && data.conversions <= 1000000000
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPaymentLink(data) {
+      return data.keys().hasAll(['uid', 'title', 'type', 'amountKes', 'amountUsd', 'rail', 'active', 'paymentsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'type', 'amountKes', 'amountUsd', 'rail', 'active', 'paymentsCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.title, 1, 140)
+        && data.type in ['Tip / Kahawa', 'Skill Pack', 'Workshop', 'Retainer']
+        && data.amountKes is number && data.amountKes >= 50 && data.amountKes <= 5000000
+        && data.amountUsd is number && data.amountUsd >= 1 && data.amountUsd <= 50000
+        && data.rail in ['M-Pesa + Card', 'M-Pesa STK', 'Card / Apple Pay']
+        && data.active is bool
+        && data.paymentsCount is int && data.paymentsCount >= 0 && data.paymentsCount <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll(['uid', 'description', 'payer', 'method', 'amountKes', 'status', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'description', 'payer', 'method', 'amountKes', 'status', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.description, 1, 160)
+        && isValidString(data.payer, 1, 120)
+        && data.method in ['M-Pesa', 'Card', 'PromptSoko']
+        && data.amountKes is number && data.amountKes >= 1 && data.amountKes <= 5000000
+        && data.status in ['Settled', 'Pending']
+        && data.createdAt == request.time;
+    }
+
+    function isValidFunnelItem(data) {
+      return data.keys().hasAll(['uid', 'title', 'stage', 'channels', 'scheduledFor', 'coreCopy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'stage', 'channels', 'scheduledFor', 'coreCopy', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.title, 1, 140)
+        && data.stage in ['Idea', 'Drafting', 'Channel Ready', 'Shipped']
+        && data.channels is list && data.channels.size() >= 1 && data.channels.size() <= 6 && data.channels[0] is string
+        && isValidString(data.scheduledFor, 1, 60)
+        && isValidString(data.coreCopy, 1, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromptListing(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'visibility', 'title', 'category', 'priceKes', 'priceUsd', 'sales', 'summary', 'promptTemplate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'visibility', 'title', 'category', 'priceKes', 'priceUsd', 'sales', 'summary', 'promptTemplate', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && isValidString(data.authorName, 1, 80)
+        && data.visibility == 'public'
+        && isValidString(data.title, 2, 140)
+        && data.category in ['Agent Skills', 'System Prompts', 'Visual Workflows', 'Coding']
+        && data.priceKes is number && data.priceKes >= 100 && data.priceKes <= 1000000
+        && data.priceUsd is number && data.priceUsd >= 1 && data.priceUsd <= 10000
+        && data.sales is int && data.sales >= 0 && data.sales <= 10000000
+        && isValidString(data.summary, 4, 400)
+        && isValidString(data.promptTemplate, 8, 8000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVibeProject(data) {
+      return data.keys().hasAll(['authorId', 'creator', 'handle', 'city', 'stack', 'visibility', 'title', 'summary', 'demoUrl', 'upvotes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['authorId', 'creator', 'handle', 'city', 'stack', 'visibility', 'title', 'summary', 'demoUrl', 'image', 'upvotes', 'createdAt', 'updatedAt'])
+        && isValidId(data.authorId)
+        && isValidString(data.creator, 1, 80)
+        && isValidString(data.handle, 1, 60)
+        && isValidString(data.city, 1, 60)
+        && data.stack in ['Gemini', 'Next/Vite', 'Agents', 'Hardware']
+        && data.visibility == 'public'
+        && isValidString(data.title, 2, 140)
+        && isValidString(data.summary, 4, 1000)
+        && isValidString(data.demoUrl, 1, 250)
+        && (!('image' in data) || isValidString(data.image, 0, 300))
+        && data.upvotes is int && data.upvotes >= 0 && data.upvotes <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVibeUpvote(data) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidVibeComment(data) {
+      return data.keys().hasAll(['authorId', 'author', 'visibility', 'text', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'author', 'visibility', 'text', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorId == request.auth.uid
+        && isValidString(data.author, 1, 80)
+        && data.visibility == 'public'
+        && isValidString(data.text, 1, 1000)
+        && data.createdAt == request.time;
+    }
+
+    function isValidPhysicalBook(data) {
+      return data.keys().hasAll(['ownerId', 'owner', 'visibility', 'title', 'author', 'category', 'hub', 'condition', 'available', 'borrowerId', 'borrower', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'owner', 'visibility', 'title', 'author', 'category', 'hub', 'condition', 'available', 'borrowerId', 'borrower', 'notes', 'coverImage', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidString(data.owner, 1, 80)
+        && data.visibility == 'public'
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.author, 1, 100)
+        && data.category in ['AI & Systems', 'Design', 'Business', 'Fiction']
+        && data.hub in ['Nairobi · Kilimani', 'Nairobi · Westlands', 'Nairobi · CBD', 'Mombasa', 'Kisumu']
+        && data.condition in ['Mint', 'Good', 'Well-Read']
+        && data.available is bool
+        && isValidString(data.borrowerId, 0, 128)
+        && isValidString(data.borrower, 0, 80)
+        && isValidString(data.notes, 0, 500)
+        && (!('coverImage' in data) || isValidString(data.coverImage, 0, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Health check document for connection validation
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admins collection (read-only by owner)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+    }
+
+    // User Public Profiles & Scoped Subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'updatedAt']);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']);
+      }
+
+      match /owned_skills/{skillId} {
+        allow get: if isValidId(userId) && isValidId(skillId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(skillId) && isOwner(userId)
+          && isValidOwnedSkill(incoming())
+          && incoming().listingId == skillId
+          && exists(/databases/$(database)/documents/prompt_listings/$(skillId));
+      }
+
+      match /safari_progress/{lessonId} {
+        allow get: if isValidId(userId) && isValidId(lessonId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(lessonId) && isOwner(userId)
+          && isValidSafariProgress(incoming())
+          && incoming().lessonId == lessonId;
+        allow update: if isValidId(userId) && isValidId(lessonId) && isOwner(userId)
+          && isValidSafariProgress(incoming())
+          && incoming().uid == existing().uid
+          && incoming().lessonId == existing().lessonId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+      }
+
+      match /context_blocks/{blockId} {
+        allow get: if isValidId(userId) && isValidId(blockId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(blockId) && isOwner(userId)
+          && isValidContextBlock(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(blockId) && isOwner(userId)
+          && isValidContextBlock(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'kind', 'weight', 'enabled', 'content', 'order', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(blockId) && isOwner(userId);
+      }
+
+      match /channels/{channelId} {
+        allow get: if isValidId(userId) && isValidId(channelId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(channelId) && isOwner(userId)
+          && isValidChannelMetric(incoming());
+        allow update: if isValidId(userId) && isValidId(channelId) && isOwner(userId)
+          && isValidChannelMetric(incoming())
+          && incoming().uid == existing().uid
+          && incoming().diff(existing()).affectedKeys().hasOnly(['platform', 'followers', 'impressions', 'engagementRate', 'clicks', 'conversions', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(channelId) && isOwner(userId);
+      }
+
+      match /payment_links/{linkId} {
+        allow get: if isValidId(userId) && isValidId(linkId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(linkId) && isOwner(userId)
+          && isValidPaymentLink(incoming())
+          && incoming().paymentsCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(linkId) && isOwner(userId)
+          && isValidPaymentLink(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'active', 'updatedAt']) ||
+            (incoming().paymentsCount == existing().paymentsCount + 1
+              && incoming().diff(existing()).affectedKeys().hasOnly(['paymentsCount', 'updatedAt']))
+          );
+      }
+
+      match /ledger/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(txId) && isOwner(userId)
+          && isValidLedgerEntry(incoming());
+      }
+
+      match /funnel_items/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidFunnelItem(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(itemId) && isOwner(userId)
+          && isValidFunnelItem(incoming())
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'stage', 'channels', 'scheduledFor', 'coreCopy', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+      }
+    }
+
+    // 01. PromptSoko Marketplace
+    match /prompt_listings/{listingId} {
+      allow get: if isValidId(listingId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isValidId(listingId) && isVerifiedUser()
+        && isValidPromptListing(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().sales == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId) && isVerifiedUser()
+        && isValidPromptListing(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner or Admin edits listing details
+          ((existing().authorId == request.auth.uid || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priceKes', 'priceUsd', 'summary', 'promptTemplate', 'updatedAt']))
+          ||
+          // Action 2: Atomic purchase increments sales by 1 alongside owned_skills doc creation
+          (incoming().sales == existing().sales + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['sales', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/owned_skills/$(listingId)))
+        );
+      allow delete: if isValidId(listingId) && isVerifiedUser() && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // 07. VibeShare KE Community Feed
+    match /vibe_projects/{projectId} {
+      allow get: if isValidId(projectId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isValidId(projectId) && isVerifiedUser()
+        && isValidVibeProject(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().upvotes == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isVerifiedUser()
+        && isValidVibeProject(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner or Admin edits project
+          ((existing().authorId == request.auth.uid || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'demoUrl', 'stack', 'city', 'updatedAt']))
+          ||
+          // Action 2: Atomic upvote (+1) synced with upvotes/{uid} creation
+          (incoming().upvotes == existing().upvotes + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt'])
+            && !exists(/databases/$(database)/documents/vibe_projects/$(projectId)/upvotes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/vibe_projects/$(projectId)/upvotes/$(request.auth.uid)))
+          ||
+          // Action 3: Atomic un-upvote (-1) synced with upvotes/{uid} deletion
+          (incoming().upvotes == existing().upvotes - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'updatedAt'])
+            && exists(/databases/$(database)/documents/vibe_projects/$(projectId)/upvotes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/vibe_projects/$(projectId)/upvotes/$(request.auth.uid)))
+        );
+      allow delete: if isValidId(projectId) && isVerifiedUser() && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /upvotes/{uid} {
+        allow get: if isValidId(projectId) && isValidId(uid) && isOwner(uid);
+        allow list: if isSignedIn() && existing().uid == request.auth.uid;
+        allow create: if isValidId(projectId) && isValidId(uid) && isOwner(uid)
+          && isValidVibeUpvote(incoming())
+          && exists(/databases/$(database)/documents/vibe_projects/$(projectId));
+        allow delete: if isValidId(projectId) && isValidId(uid) && isOwner(uid)
+          && exists(/databases/$(database)/documents/vibe_projects/$(projectId));
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(projectId) && isValidId(commentId) && existing().visibility == 'public';
+        allow list: if existing().visibility == 'public';
+        allow create: if isValidId(projectId) && isValidId(commentId) && isVerifiedUser()
+          && isValidVibeComment(incoming())
+          && exists(/databases/$(database)/documents/vibe_projects/$(projectId));
+        allow delete: if isValidId(projectId) && isValidId(commentId) && isVerifiedUser()
+          && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // 08. BookShare KE Physical Book Hubs
+    match /physical_books/{bookId} {
+      allow get: if isValidId(bookId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isValidId(bookId) && isVerifiedUser()
+        && isValidPhysicalBook(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().available == true
+        && incoming().borrowerId == ''
+        && incoming().borrower == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(bookId) && isVerifiedUser()
+        && isValidPhysicalBook(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner or Admin manages book or marks returned
+          ((existing().ownerId == request.auth.uid || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hub', 'condition', 'notes', 'available', 'borrowerId', 'borrower', 'updatedAt']))
+          ||
+          // Action 2: Verified member borrows an available book
+          (existing().available == true
+            && incoming().available == false
+            && incoming().borrowerId == request.auth.uid
+            && incoming().borrower.size() >= 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['available', 'borrowerId', 'borrower', 'updatedAt']))
+          ||
+          // Action 3: Current borrower returns the book
+          (existing().available == false
+            && existing().borrowerId == request.auth.uid
+            && incoming().available == true
+            && incoming().borrowerId == ''
+            && incoming().borrower == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly(['available', 'borrowerId', 'borrower', 'updatedAt']))
+        );
+      allow delete: if isValidId(bookId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

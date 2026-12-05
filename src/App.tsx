@@ -1,0 +1,457 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  INITIAL_BOOKS,
+  INITIAL_CONTEXT_BLOCKS,
+  INITIAL_FUNNEL,
+  INITIAL_LEDGER,
+  INITIAL_LISTINGS,
+  INITIAL_METRICS,
+  INITIAL_PAYMENT_LINKS,
+  INITIAL_VIBES,
+} from "./data/seedData";
+import {
+  ChannelMetric,
+  ContextBlock,
+  FunnelItem,
+  LedgerEntry,
+  PaymentLink,
+  PhysicalBook,
+  PromptListing,
+  ToolId,
+  VibeProject,
+} from "./types/jenga";
+import { ShellLayout } from "./components/ShellLayout";
+import { OverviewHub } from "./components/sections/OverviewHub";
+import { PromptSoko } from "./components/sections/PromptSoko";
+import { SafariLearn } from "./components/sections/SafariLearn";
+import { JengaPrompts } from "./components/sections/JengaPrompts";
+import { VizPromptsStudio } from "./components/sections/VizPromptsStudio";
+import { JengaContext } from "./components/sections/JengaContext";
+import { VibeShareKE } from "./components/sections/VibeShareKE";
+import { BookShareKE } from "./components/sections/BookShareKE";
+import { JengaUI } from "./components/sections/JengaUI";
+import { BunifuAgent } from "./components/sections/BunifuAgent";
+import { DataMambo } from "./components/sections/DataMambo";
+import { KahawaPay } from "./components/sections/KahawaPay";
+import { PostiFlow } from "./components/sections/PostiFlow";
+import { useFirebaseAuth } from "./contexts/FirebaseContext";
+import {
+  addUserChannel,
+  addVibeComment,
+  createFunnelItemDoc,
+  createPaymentLinkDoc,
+  publishPhysicalBook,
+  publishPromptListing,
+  publishVibeProject,
+  purchasePromptListing,
+  recordKahawaPayment,
+  removeContextBlock,
+  saveContextBlock,
+  seedCommunityIfEmpty,
+  seedPersonalWorkspaceIfEmpty,
+  setSafariLessonCompleted,
+  subscribeContextBlocks,
+  subscribeFunnelItems,
+  subscribeLedger,
+  subscribeOwnedSkills,
+  subscribePaymentLinks,
+  subscribePhysicalBooks,
+  subscribePromptListings,
+  subscribeSafariProgress,
+  subscribeUserChannels,
+  subscribeVibeProjects,
+  toggleBookBorrow,
+  toggleVibeUpvote,
+  updateFunnelStageDoc,
+} from "./lib/jengaStore";
+
+export default function App() {
+  const [activeTool, setActiveTool] = useState<ToolId>("overview");
+  const { user, authReady, signInWithGoogle } = useFirebaseAuth();
+
+  // Community feeds (synced from Firestore)
+  const [listings, setListings] = useState<PromptListing[]>(INITIAL_LISTINGS);
+  const [vibes, setVibes] = useState<VibeProject[]>(INITIAL_VIBES);
+  const [books, setBooks] = useState<PhysicalBook[]>(INITIAL_BOOKS);
+
+  // User-scoped persistent state (synced from Firestore when signed in)
+  const [ownedSkillIds, setOwnedSkillIds] = useState<string[]>(["ps-1"]);
+  const [upvotedVibeIds, setUpvotedVibeIds] = useState<string[]>([]);
+  const [safariCompletedIds, setSafariCompletedIds] = useState<string[]>(["sl-1"]);
+  const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>(
+    INITIAL_CONTEXT_BLOCKS
+  );
+  const [channels, setChannels] = useState<ChannelMetric[]>(INITIAL_METRICS);
+  const [paymentLinks, setPaymentLinks] = useState<PaymentLink[]>(
+    INITIAL_PAYMENT_LINKS
+  );
+  const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
+  const [funnelItems, setFunnelItems] = useState<FunnelItem[]>(INITIAL_FUNNEL);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Public community subscriptions
+  useEffect(() => {
+    const unsubListings = subscribePromptListings(setListings);
+    const unsubVibes = subscribeVibeProjects(setVibes);
+    const unsubBooks = subscribePhysicalBooks(setBooks);
+    return () => {
+      unsubListings();
+      unsubVibes();
+      unsubBooks();
+    };
+  }, []);
+
+  // Authenticated user seed + personal real-time subscriptions
+  useEffect(() => {
+    if (!authReady || !user) {
+      setOwnedSkillIds(["ps-1"]);
+      setUpvotedVibeIds([]);
+      setSafariCompletedIds(["sl-1"]);
+      setContextBlocks(INITIAL_CONTEXT_BLOCKS);
+      setChannels(INITIAL_METRICS);
+      setPaymentLinks(INITIAL_PAYMENT_LINKS);
+      setLedger(INITIAL_LEDGER);
+      setFunnelItems(INITIAL_FUNNEL);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      await seedCommunityIfEmpty(user);
+      await seedPersonalWorkspaceIfEmpty(user);
+    })();
+
+    if (cancelled) return;
+
+    const unsubs = [
+      subscribeOwnedSkills(user.uid, setOwnedSkillIds),
+      subscribeSafariProgress(user.uid, setSafariCompletedIds),
+      subscribeContextBlocks(user.uid, (rows) => {
+        if (rows.length > 0) setContextBlocks(rows);
+      }),
+      subscribeUserChannels(user.uid, (rows) => {
+        if (rows.length > 0) setChannels(rows);
+      }),
+      subscribePaymentLinks(user.uid, (rows) => {
+        if (rows.length > 0) setPaymentLinks(rows);
+      }),
+      subscribeLedger(user.uid, (rows) => {
+        if (rows.length > 0) setLedger(rows);
+      }),
+      subscribeFunnelItems(user.uid, (rows) => {
+        if (rows.length > 0) setFunnelItems(rows);
+      }),
+    ];
+
+    return () => {
+      cancelled = true;
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, user]);
+
+  const requireSignedInUser = async (actionLabel: string) => {
+    if (user) return user;
+    setNotice(`Sign in with Google to ${actionLabel} and save across sessions.`);
+    return await signInWithGoogle();
+  };
+
+  // Merge user's owned status into PromptSoko listings
+  const hydratedListings = useMemo(
+    () =>
+      listings.map((item) => ({
+        ...item,
+        owned: ownedSkillIds.includes(item.id) || item.owned,
+      })),
+    [listings, ownedSkillIds]
+  );
+
+  const ownedSkillsCount = hydratedListings.filter((l) => l.owned).length;
+  const ledgerTotalKes = ledger.reduce((sum, tx) => sum + tx.amountKes, 0);
+
+  // PromptSoko Handlers
+  const handlePurchasePrompt = async (id: string) => {
+    const target = hydratedListings.find((l) => l.id === id);
+    if (!target || target.owned) return;
+    const activeUser = await requireSignedInUser("unlock PromptSoko skills");
+    if (!activeUser) return;
+    await purchasePromptListing(activeUser, target);
+  };
+
+  const handleAddListing = async (
+    listing: Omit<PromptListing, "id" | "sales" | "owned">
+  ) => {
+    const activeUser = await requireSignedInUser("publish to PromptSoko");
+    if (!activeUser) return;
+    await publishPromptListing(activeUser, listing);
+  };
+
+  // SafariLearn Handler
+  const handleToggleSafariLesson = async (lessonId: string) => {
+    const currentlyDone = safariCompletedIds.includes(lessonId);
+    if (!user) {
+      setSafariCompletedIds((prev) =>
+        currentlyDone ? prev.filter((id) => id !== lessonId) : [...prev, lessonId]
+      );
+      return;
+    }
+    await setSafariLessonCompleted(user.uid, lessonId, !currentlyDone);
+  };
+
+  // JengaContext Handlers
+  const handleToggleContextBlock = async (id: string) => {
+    const target = contextBlocks.find((b) => b.id === id);
+    if (!target) return;
+    const updated = { ...target, enabled: !target.enabled };
+    setContextBlocks((prev) => prev.map((b) => (b.id === id ? updated : b)));
+    if (user) {
+      await saveContextBlock(user.uid, updated, false);
+    }
+  };
+
+  const handleMoveContextBlock = async (index: number, dir: -1 | 1) => {
+    const targetIdx = index + dir;
+    if (targetIdx < 0 || targetIdx >= contextBlocks.length) return;
+    const copy = [...contextBlocks];
+    const [item] = copy.splice(index, 1);
+    copy.splice(targetIdx, 0, item);
+    const reordered = copy.map((b, i) => ({ ...b, order: i }));
+    setContextBlocks(reordered);
+    if (user) {
+      await Promise.all(
+        reordered.map((b) => saveContextBlock(user.uid, b, false))
+      );
+    }
+  };
+
+  const handleDeleteContextBlock = async (id: string) => {
+    setContextBlocks((prev) => prev.filter((b) => b.id !== id));
+    if (user) {
+      await removeContextBlock(user.uid, id);
+    }
+  };
+
+  const handleAddContextBlock = async (block: Omit<ContextBlock, "id">) => {
+    const newBlock: ContextBlock = {
+      ...block,
+      id: `cb-${Date.now()}`,
+    };
+    setContextBlocks((prev) => [...prev, newBlock]);
+    if (user) {
+      await saveContextBlock(user.uid, newBlock, true);
+    }
+  };
+
+  // VibeShare KE Handlers
+  const handleUpvoteVibe = async (id: string) => {
+    const activeUser = await requireSignedInUser("upvote projects");
+    if (!activeUser) return;
+    const isUpvoted = upvotedVibeIds.includes(id);
+    setUpvotedVibeIds((prev) =>
+      isUpvoted ? prev.filter((v) => v !== id) : [...prev, id]
+    );
+    await toggleVibeUpvote(activeUser, id, isUpvoted);
+  };
+
+  const handleAddVibeComment = async (id: string, text: string) => {
+    const activeUser = await requireSignedInUser("post feedback");
+    if (!activeUser) return;
+    await addVibeComment(activeUser, id, text);
+  };
+
+  const handlePublishVibe = async (
+    proj: Omit<VibeProject, "id" | "upvotes" | "createdAt" | "comments">
+  ) => {
+    const activeUser = await requireSignedInUser("publish to VibeShare KE");
+    if (!activeUser) return;
+    await publishVibeProject(activeUser, proj);
+  };
+
+  // BookShare KE Handlers
+  const handleToggleBorrow = async (id: string, borrowerName: string) => {
+    const target = books.find((b) => b.id === id);
+    if (!target) return;
+    const activeUser = await requireSignedInUser("swap physical books");
+    if (!activeUser) return;
+    await toggleBookBorrow(activeUser, target, borrowerName);
+  };
+
+  const handleAddBook = async (book: Omit<PhysicalBook, "id" | "available">) => {
+    const activeUser = await requireSignedInUser("list a book on BookShare KE");
+    if (!activeUser) return;
+    await publishPhysicalBook(activeUser, book);
+  };
+
+  // DataMambo Handler
+  const handleAddChannel = async (channel: Omit<ChannelMetric, "id">) => {
+    if (!user) {
+      setChannels((prev) => [...prev, { ...channel, id: `cm-${Date.now()}` }]);
+      return;
+    }
+    await addUserChannel(user.uid, channel);
+  };
+
+  // KahawaPay Handlers
+  const handleCreatePaymentLink = async (
+    link: Omit<PaymentLink, "id" | "active" | "paymentsCount">
+  ) => {
+    const activeUser = await requireSignedInUser("create KahawaPay links");
+    if (!activeUser) return;
+    await createPaymentLinkDoc(activeUser.uid, link);
+  };
+
+  const handleRecordPayment = async (
+    linkId: string,
+    payer: string,
+    method: "M-Pesa" | "Card"
+  ) => {
+    const target = paymentLinks.find((l) => l.id === linkId);
+    if (!target) return;
+    const activeUser = await requireSignedInUser("record KahawaPay settlements");
+    if (!activeUser) return;
+    await recordKahawaPayment(activeUser.uid, target, payer, method);
+  };
+
+  // PostiFlow Handlers
+  const handleAdvanceFunnelStage = async (
+    id: string,
+    nextStage: FunnelItem["stage"]
+  ) => {
+    setFunnelItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, stage: nextStage } : item))
+    );
+    if (user) {
+      await updateFunnelStageDoc(user.uid, id, nextStage);
+    }
+  };
+
+  const handleAddFunnelItem = async (item: Omit<FunnelItem, "id">) => {
+    if (!user) {
+      setFunnelItems((prev) => [{ ...item, id: `pf-${Date.now()}` }, ...prev]);
+      return;
+    }
+    await createFunnelItemDoc(user.uid, item);
+  };
+
+  const renderSection = () => {
+    switch (activeTool) {
+      case "overview":
+        return (
+          <OverviewHub
+            onSelectTool={setActiveTool}
+            ownedSkillsCount={ownedSkillsCount}
+            vibeCount={vibes.length}
+            bookCount={books.length}
+            ledgerTotalKes={ledgerTotalKes}
+          />
+        );
+      case "promptsoko":
+        return (
+          <PromptSoko
+            listings={hydratedListings}
+            onPurchase={(id) => void handlePurchasePrompt(id)}
+            onAddListing={(l) => void handleAddListing(l)}
+          />
+        );
+      case "safarilearn":
+        return (
+          <SafariLearn
+            completedIds={safariCompletedIds}
+            onToggleComplete={(id) => void handleToggleSafariLesson(id)}
+          />
+        );
+      case "jengaprompts":
+        return <JengaPrompts />;
+      case "vizprompts":
+        return <VizPromptsStudio />;
+      case "jengacontext":
+        return (
+          <JengaContext
+            blocks={contextBlocks}
+            onToggleBlock={(id) => void handleToggleContextBlock(id)}
+            onMoveBlock={(idx, dir) => void handleMoveContextBlock(idx, dir)}
+            onDeleteBlock={(id) => void handleDeleteContextBlock(id)}
+            onAddBlock={(b) => void handleAddContextBlock(b)}
+          />
+        );
+      case "jengaui":
+        return <JengaUI />;
+      case "vibeshare":
+        return (
+          <VibeShareKE
+            projects={vibes}
+            upvotedProjectIds={upvotedVibeIds}
+            isCloudBacked={Boolean(user)}
+            onUpvote={(id) => void handleUpvoteVibe(id)}
+            onAddComment={(id, text) => void handleAddVibeComment(id, text)}
+            onPublishProject={(p) => void handlePublishVibe(p)}
+          />
+        );
+      case "bookshare":
+        return (
+          <BookShareKE
+            books={books}
+            currentUserId={user?.uid}
+            onToggleBorrow={(id, name) => void handleToggleBorrow(id, name)}
+            onAddBook={(b) => void handleAddBook(b)}
+          />
+        );
+      case "bunifuagent":
+        return <BunifuAgent />;
+      case "datamambo":
+        return (
+          <DataMambo
+            channels={channels}
+            onAddChannel={(c) => void handleAddChannel(c)}
+          />
+        );
+      case "kahawapay":
+        return (
+          <KahawaPay
+            links={paymentLinks}
+            ledger={ledger}
+            onCreateLink={(l) => void handleCreatePaymentLink(l)}
+            onRecordPayment={(id, payer, method) =>
+              void handleRecordPayment(id, payer, method)
+            }
+          />
+        );
+      case "postiflow":
+        return (
+          <PostiFlow
+            items={funnelItems}
+            onAdvanceStage={(id, stage) =>
+              void handleAdvanceFunnelStage(id, stage)
+            }
+            onAddFunnelItem={(item) => void handleAddFunnelItem(item)}
+          />
+        );
+    }
+  };
+
+  return (
+    <ShellLayout
+      activeTool={activeTool}
+      onSelectTool={setActiveTool}
+      ownedSkillsCount={ownedSkillsCount}
+      ledgerTotalKes={ledgerTotalKes}
+    >
+      {notice && !user && (
+        <div className="mb-6 p-3.5 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[6px] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+          <span>{notice}</span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => void signInWithGoogle()}
+              className="px-3 py-1.5 bg-[#0A0A0A] text-[#FFD100] rounded-[4px] uppercase font-semibold"
+            >
+              Sign in with Google
+            </button>
+            <button onClick={() => setNotice(null)} className="underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+      {renderSection()}
+    </ShellLayout>
+  );
+}

@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Space Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-jengo-black: #0A0A0A;
+  --color-bunifu-yellow: #FFD100;
+  --color-paper-white: #FAF9F5;
+  --color-yellow-tint: #FFF6C9;
+  --color-site-gray: #6B6A63;
+  --color-hairline: #DCDACF;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #FAF9F5;
+    color: #0A0A0A;
+    font-family: "Inter", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: "Space Grotesk", sans-serif;
+  }
+}
+
+.jengo-hazard-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    #FFD100 0 14px,
+    #0A0A0A 14px 28px
+  );
+}
+
+.jengo-hazard-stripe-sm {
+  background: repeating-linear-gradient(
+    -45deg,
+    #FFD100 0 8px,
+    #0A0A0A 8px 16px
+  );
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbar keeping paper/black contrast clean */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF9F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #DCDACF;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0A0A0A;
+}

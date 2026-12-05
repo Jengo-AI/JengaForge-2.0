@@ -1,0 +1,6 @@
+{
+  "name": "JengaForge",
+  "description": "Construction-grade AI toolbox for building, shipping, and monetizing AI products across 12 integrated workspaces.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
