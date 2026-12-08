@@ -46,17 +46,17 @@ JengaForge is a production full-stack web application combining a hardened Expre
 - **Authentication:** Google Sign-In via `signInWithPopup` managed by `FirebaseProvider`. Public community catalogs load immediately in read-only mode, while mutations prompt Google Sign-In so every record has a verified owner.
 - **PII Isolation:** Public display profiles live at `/users/{uid}`, while email and phone fields are isolated at `/users/{uid}/private/info` readable only by the owner or verified admin.
 - **Atomic Cross-Document Writes:**
-  - **PromptSoko Purchase:** Atomically writes `/users/{uid}/owned_skills/{listingId}`, appends a settled entry to `/users/{uid}/ledger/{txId}`, and increments `sales` by `1` on `/prompt_listings/{listingId}`.
+  - **PromptSoko Demo Unlock:** Atomically writes `/users/{uid}/owned_skills/{listingId}`, appends a simulated entry to `/users/{uid}/ledger/{txId}`, and increments `sales` by `1` on `/prompt_listings/{listingId}`.
   - **VibeShare KE Upvote:** Atomically creates/deletes `/vibe_projects/{projectId}/upvotes/{uid}` alongside `upvotes ±1` on the parent project.
-  - **KahawaPay Settlement:** Atomically increments `paymentsCount` on `/users/{uid}/payment_links/{linkId}` and writes an immutable entry to `/users/{uid}/ledger/{txId}`.
+  - **KahawaPay Simulation:** Atomically increments `paymentsCount` on `/users/{uid}/payment_links/{linkId}` and writes an immutable demo entry to `/users/{uid}/ledger/{txId}`.
 - **Error Handling & Recovery:** Every Firestore read, write, and `onSnapshot` listener passes errors through `handleFirestoreError()` (`src/lib/firebase.ts`) and renders cleanly via `ErrorBoundary` (`src/components/ErrorBoundary.tsx`).
 
 ### 2.2 Hardened AI Gateway (`server.ts`)
 
 - **HTTP Security:** `helmet` sets defensive HTTP headers while staying compatible with AI Studio preview frames and `JengaUI`'s sandboxed `iframe` preview.
-- **Rate Limiting:** Per-IP sliding-window rate limiter (`30 req/min` on `/api/ai/*`) returning `429` with `Retry-After`.
+- **Rate Limiting:** Hosted AI requires verified Firebase sign-in and is disabled by default. The single-instance preview allows 10 requests per account and 50 total per UTC day with `429` and `Retry-After`. Use shared counters before horizontal scaling.
 - **Schema Validation:** Every AI route validates payloads with `zod` (`max` lengths, strict enums, MIME allowlists) before calling Gemini.
-- **Resilience:** `withRetryAndTimeout()` enforces a 45-second timeout and 1 automatic backoff retry on transient `500`/`503` upstream errors.
+- **Resilience:** The Gemini SDK uses a 45-second request timeout with no automatic retry. Upstream errors are not forwarded verbatim.
 - **Path Traversal Guard:** `VizPrompts Studio` restricts preset image reads strictly within `src/assets/images/` using `path.resolve` and trailing `path.sep` checks.
 - **Graceful Shutdown & Observability:** Attaches `X-Request-Id` (`crypto.randomUUID()`), logs JSON request telemetry (`method`, `path`, `status`, `durationMs`), and drains HTTP connections cleanly on `SIGTERM`/`SIGINT`.
 

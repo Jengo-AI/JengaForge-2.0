@@ -15,7 +15,8 @@ Returns server readiness metadata.
 ```json
 {
   "status": "ok",
-  "suite": "JengaForge"
+  "suite": "JengaForge",
+  "aiConfigured": false
 }
 ```
 
@@ -23,9 +24,9 @@ Returns server readiness metadata.
 
 ## AI Endpoints
 
-All AI routes call `gemini-4-hydrogen` server-side via `@google/genai`.
+Hosted AI is off by default. When configured, POST requests require a verified Firebase ID token in the Authorization bearer header. Gemini calls use the server-configured model.
 
-### Error Envelope (`400` / `403` / `429` / `500`)
+### Error Envelope
 
 ```json
 {
@@ -35,10 +36,14 @@ All AI routes call `gemini-4-hydrogen` server-side via `@google/genai`.
 
 | Status | Cause |
 |---|---|
-| `400` | Missing required input field or unconfigured/invalid `GEMINI_API_KEY` |
-| `403` | `PERMISSION_DENIED` from Gemini API |
-| `429` | `RESOURCE_EXHAUSTED` rate or quota limit |
-| `500` | Unexpected upstream or parsing failure |
+| `400` | Invalid JSON or invalid request fields |
+| `401` | Missing or unverified sign-in token |
+| `403` | The signed-in account does not have a verified email |
+| `405` | Unsupported method |
+| `413` | Request body too large |
+| `429` | Preview or upstream quota reached |
+| `502` | The AI provider did not complete the request |
+| `503` | Hosted AI disabled or not configured |
 
 ---
 

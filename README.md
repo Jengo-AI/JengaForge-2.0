@@ -18,7 +18,7 @@
 
 | # | Workspace | Stage | Purpose | AI / State Backing |
 |---|---|---|---|---|
-| 01 | **PromptSoko** | Build | Prompt & agent skill marketplace | Cross-suite state + KahawaPay settlement |
+| 01 | **PromptSoko** | Build | Prompt & agent skill marketplace | Cross-suite state + simulated KahawaPay ledger |
 | 02 | **SafariLearn** | Build | Beginner-to-Pro AI curriculum | Progress tracking + `/api/ai/safari-tutor` |
 | 03 | **JengaPrompts** | Build | Prompt engineering & A/B studio | `/api/ai/prompt-studio` (`run`, `compare`, `optimize`) |
 | 04 | **VizPrompts Studio** | Build | Visual-to-visual remix studio | Multimodal `/api/ai/viz-remix` + SVG blueprint |
@@ -28,7 +28,7 @@
 | 08 | **BookShare KE** | Connect & Ship | Physical book hubs across Kenya | Hub filtering & peer swap tracking |
 | 09 | **BunifuAgent** | Connect & Ship | Creativity & productivity agent | `/api/ai/bunifu-agent` 4-step execution plans |
 | 10 | **DataMambo** | Grow & Get Paid | Social media metrics analyzer | Tabular metrics + `/api/ai/datamambo` |
-| 11 | **KahawaPay** | Grow & Get Paid | Creator payment links & ledger | M-Pesa/Card checkout links + KES ledger |
+| 11 | **KahawaPay** | Grow & Get Paid | Creator payment links & ledger | Simulated checkout previews + demo KES ledger |
 | 12 | **PostiFlow** | Grow & Get Paid | Content distribution funnel | 4-stage pipeline + `/api/ai/postiflow` |
 
 ---
@@ -37,36 +37,37 @@
 
 - **Frontend:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
 - **Backend:** Node.js, Express 4 (`server.ts`), Vite middleware in development
-- **AI SDK:** `@google/genai` (server-side only) running `gemini-4-hydrogen`
+- **AI SDK:** `@google/genai` (server-side only) with an explicitly configured model
 - **Build & Tooling:** Vite 8, `tsx`, TypeScript (`tsc --noEmit`)
 
 ---
 
 ## Environment Variables
 
-Configure environment secrets via `.env` (see `.env.example`):
+Hosted AI is **off by default**. For a separately configured, single-instance
+preview, set `ENABLE_HOSTED_AI=true`, `FIREBASE_AUTH_PROJECT_ID` (the client
+Auth project's ID), `GEMINI_MODEL` (a model verified for the account), and the
+server-only `GEMINI_API_KEY`. The server requires a verified Firebase ID token
+and caps requests at 10 per user and 50 total per UTC day, per process.
+Use shared quota controls and verify live Auth/model behavior before scaling.
 
-```env
-GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
-APP_URL="http://localhost:3000"
-PORT=3000
-```
-
-> **Note:** `GEMINI_API_KEY` is read exclusively by `server.ts` on the server and is never exposed to browser bundles.
-
----
+KahawaPay checkout and PromptSoko unlocks in this repository are simulations.
+There is no live payment provider. Deploy the matching Firestore rules **only**
+to the intended V2 preview project after emulator verification. Do not point this
+preview at the existing JengaForge catalog's Firebase project.
 
 ## Local Development & Scripts
 
 ```bash
-# Install dependencies
-npm install
+# Install locked dependencies (Bun 1.4.5, Node 24)
+bun ci
 
 # Start full-stack Express + Vite dev server on port 3000
 npm run dev
 
-# Typecheck
+# Typecheck and test
 npm run lint
+npm test
 
 # Build production client bundle into dist/
 npm run build

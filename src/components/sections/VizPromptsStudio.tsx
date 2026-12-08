@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Check, Copy, Loader2, Upload, Wand2 } from "lucide-react";
 import { VIZ_PRESET_ASSETS } from "../../data/seedData";
@@ -54,7 +55,7 @@ export function VizPromptsStudio() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/viz-remix", {
+      const res = await aiFetch("/api/ai/viz-remix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -242,14 +243,10 @@ export function VizPromptsStudio() {
                   <div className="font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63]">
                     Composition Blueprint
                   </div>
-                  <div
-                    className="w-full aspect-[4/3] border border-[#DCDACF] rounded-[4px] overflow-hidden bg-[#FAF9F5] flex items-center justify-center"
-                    dangerouslySetInnerHTML={{
-                      __html: remix.blueprintSvg.replace(
-                        /<script[\s\S]*?<\/script>/gi,
-                        ""
-                      ),
-                    }}
+                  <img
+                    className="w-full aspect-[4/3] object-contain border border-[#DCDACF] rounded-[4px] bg-[#FAF9F5]"
+                    alt="Generated composition blueprint"
+                    src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(remix.blueprintSvg)}`}
                   />
                 </div>
 

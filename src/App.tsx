@@ -44,7 +44,7 @@ import {
   publishPromptListing,
   publishVibeProject,
   purchasePromptListing,
-  recordKahawaPayment,
+  recordKahawaSimulation,
   removeContextBlock,
   saveContextBlock,
   seedCommunityIfEmpty,
@@ -301,14 +301,13 @@ export default function App() {
 
   const handleRecordPayment = async (
     linkId: string,
-    payer: string,
     method: "M-Pesa" | "Card"
   ) => {
     const target = paymentLinks.find((l) => l.id === linkId);
     if (!target) return;
-    const activeUser = await requireSignedInUser("record KahawaPay settlements");
+    const activeUser = await requireSignedInUser("run a demo checkout");
     if (!activeUser) return;
-    await recordKahawaPayment(activeUser.uid, target, payer, method);
+    await recordKahawaSimulation(activeUser.uid, target, method);
   };
 
   // PostiFlow Handlers
@@ -410,8 +409,8 @@ export default function App() {
             links={paymentLinks}
             ledger={ledger}
             onCreateLink={(l) => void handleCreatePaymentLink(l)}
-            onRecordPayment={(id, payer, method) =>
-              void handleRecordPayment(id, payer, method)
+            onRecordPayment={(id, method) =>
+              void handleRecordPayment(id, method)
             }
           />
         );

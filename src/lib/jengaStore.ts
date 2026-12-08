@@ -636,7 +636,7 @@ export function subscribeLedger(
             payer: data.payer,
             method: data.method,
             amountKes: data.amountKes,
-            status: data.status,
+            status: "Simulated",
           };
         })
       );
@@ -700,10 +700,10 @@ export async function purchasePromptListing(
   batch.set(ledgerRef, {
     uid,
     description: `PromptSoko · ${listing.title}`.slice(0, 160),
-    payer: (user.displayName || "Toolbox Checkout").slice(0, 120),
+    payer: "Demo buyer",
     method: "PromptSoko",
     amountKes: Math.max(1, listing.priceKes),
-    status: "Settled",
+    status: "Simulated",
     createdAt: serverTimestamp(),
   });
   batch.update(listingRef, {
@@ -1020,10 +1020,9 @@ export async function createPaymentLinkDoc(
   }
 }
 
-export async function recordKahawaPayment(
+export async function recordKahawaSimulation(
   uid: string,
   link: PaymentLink,
-  payer: string,
   method: "M-Pesa" | "Card"
 ): Promise<void> {
   const batch = writeBatch(db);
@@ -1038,10 +1037,10 @@ export async function recordKahawaPayment(
   batch.set(ledgerRef, {
     uid,
     description: link.title.slice(0, 160),
-    payer: payer.slice(0, 120),
+    payer: "Demo payer",
     method,
     amountKes: Math.max(1, link.amountKes),
-    status: "Settled",
+    status: "Simulated",
     createdAt: serverTimestamp(),
   });
 

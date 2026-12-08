@@ -96,8 +96,7 @@ export function PromptSoko({
             PromptSoko
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-            Buy and sell verified system prompts, agent skills, and visual
-            workflows. Purchases settle directly into your KahawaPay ledger.
+            Explore system prompts, agent skills, and visual workflows. Demo unlocks do not move money.
           </p>
         </div>
 
@@ -344,7 +343,7 @@ export function PromptSoko({
                     onClick={() => onPurchase(activeListing.id)}
                     className="px-5 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FFF6C9] transition-colors"
                   >
-                    Buy &amp; Unlock Now
+                    Simulate Unlock
                   </button>
                 )}
               </div>

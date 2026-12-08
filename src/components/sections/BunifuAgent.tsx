@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { CheckSquare, Loader2, Play, Square } from "lucide-react";
 
@@ -39,7 +40,7 @@ export function BunifuAgent() {
     setError(null);
     setDoneSteps([]);
     try {
-      const res = await fetch("/api/ai/bunifu-agent", {
+      const res = await aiFetch("/api/ai/bunifu-agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ agentRole, goal, context }),

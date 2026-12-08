@@ -140,7 +140,7 @@ service cloud.firestore {
         && isValidString(data.payer, 1, 120)
         && data.method in ['M-Pesa', 'Card', 'PromptSoko']
         && data.amountKes is number && data.amountKes >= 1 && data.amountKes <= 5000000
-        && data.status in ['Settled', 'Pending']
+        && data.status == 'Simulated'
         && data.createdAt == request.time;
     }
 

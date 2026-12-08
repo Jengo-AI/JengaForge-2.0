@@ -103,7 +103,7 @@ export function OverviewHub({
               </div>
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#DCDACF]">
-                  KahawaPay
+                  KahawaPay Demo
                 </div>
                 <div className="font-display text-2xl font-bold text-[#FFD100] mt-0.5">
                   KES {ledgerTotalKes.toLocaleString()}
