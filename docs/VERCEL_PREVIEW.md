@@ -28,3 +28,13 @@ original catalog or JengaForge Next. Do not promote this deployment.
    expected project, and the owner can save, reload and delete a disposable
    JengaContext block. Check that signed-out/non-owner reads and writes are
    denied. Delete test data separately from any real owner content.
+
+## Firestore emulator check
+
+With Java 21 and Node 24, run:
+
+```sh
+npx --yes firebase-tools@15.38.1 emulators:exec --only firestore --project demo-jengaforge-v2 "node tests/firestore-preview-smoke.mjs"
+```
+
+The check uses the local emulator only. No live account or credentials are needed.
