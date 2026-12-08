@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Loader2, Play, Sparkles, SplitSquareHorizontal } from "lucide-react";
 
@@ -34,7 +35,7 @@ export function JengaPrompts() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/prompt-studio", {
+      const res = await aiFetch("/api/ai/prompt-studio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -232,7 +233,7 @@ export function JengaPrompts() {
           <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#0A0A0A] text-[#FAF9F5] p-5 min-h-[360px] space-y-4">
             <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.1em] text-[#FFD100]">
               <span>{outputB ? "Variant A Output" : "Model Output"}</span>
-              <span className="text-[#DCDACF]">gemini-4-hydrogen</span>
+              <span className="text-[#DCDACF]">Server-configured Gemini</span>
             </div>
             {outputA ? (
               <div className="text-sm leading-relaxed whitespace-pre-wrap">

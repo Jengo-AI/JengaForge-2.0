@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { ArrowRight, Loader2, Plus, Sparkles } from "lucide-react";
 import { FunnelItem } from "../../types/jenga";
@@ -45,7 +46,7 @@ export function PostiFlow({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/postiflow", {
+      const res = await aiFetch("/api/ai/postiflow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ coreNote, ctaLink }),

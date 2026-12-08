@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Check, Code2, Copy, Eye, Loader2, Monitor, Smartphone } from "lucide-react";
 
@@ -29,7 +30,7 @@ export function JengaUI() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/jenga-ui", {
+      const res = await aiFetch("/api/ai/jenga-ui", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, styleMode, viewport }),

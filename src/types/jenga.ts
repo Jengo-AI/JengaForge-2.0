@@ -129,7 +129,7 @@ export interface LedgerEntry {
   payer: string;
   method: "M-Pesa" | "Card" | "PromptSoko";
   amountKes: number;
-  status: "Settled" | "Pending";
+  status: "Simulated";
 }
 
 export interface FunnelItem {

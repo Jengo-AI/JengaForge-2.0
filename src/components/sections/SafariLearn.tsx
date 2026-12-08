@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { CheckCircle2, Circle, Loader2, Send } from "lucide-react";
 import { SAFARI_LESSONS } from "../../data/seedData";
@@ -38,7 +39,7 @@ export function SafariLearn({
     setLoading(true);
     setTutorError(null);
     try {
-      const res = await fetch("/api/ai/safari-tutor", {
+      const res = await aiFetch("/api/ai/safari-tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

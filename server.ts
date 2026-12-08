@@ -6,52 +6,40 @@ import helmet from "helmet";
 import path from "path";
 import { fileURLToPath } from "url";
 import { z } from "zod";
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { authorizeAi, createDailyQuota } from "./server/ai-access.ts";
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
-const MODEL_TEXT = "gemini-4-hydrogen";
+const PORT = Number(process.env.PORT ?? 3000);
+const HOST = process.env.HOST || "0.0.0.0";
+const MODEL_TEXT = process.env.GEMINI_MODEL?.trim() ?? "";
 const AI_TIMEOUT_MS = 45_000;
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 30;
+const firebaseProject = process.env.FIREBASE_AUTH_PROJECT_ID?.trim();
+const aiEnabled = process.env.ENABLE_HOSTED_AI === "true"
+  && Boolean(MODEL_TEXT && firebaseProject && process.env.GEMINI_API_KEY?.trim()
+    && process.env.GEMINI_API_KEY !== "MY_GEMINI_API_KEY")
+  && !process.env.FIREBASE_AUTH_EMULATOR_HOST;
+const firebaseAuth = aiEnabled ? getAuth(initializeApp({ projectId: firebaseProject })) : null;
+const takeAiRequest = createDailyQuota(10, 50);
 
-// Sliding-window rate limiter per IP for /api/ai/*
-const rateBuckets = new Map<string, number[]>();
-
-function aiRateLimiter(
-  req: express.Request,
-  res: express.Response,
-  next: express.NextFunction
-) {
-  const clientIp =
-    (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
-    req.socket.remoteAddress ||
-    "unknown";
-  const now = Date.now();
-  const windowStart = now - RATE_LIMIT_WINDOW_MS;
-  const timestamps = (rateBuckets.get(clientIp) || []).filter(
-    (t) => t > windowStart
-  );
-
-  if (timestamps.length >= RATE_LIMIT_MAX) {
-    const retryAfterSec = Math.ceil((timestamps[0] + RATE_LIMIT_WINDOW_MS - now) / 1000);
-    res.setHeader("Retry-After", String(Math.max(1, retryAfterSec)));
-    res.status(429).json({
-      error: `Rate limit reached (${RATE_LIMIT_MAX} AI requests/min). Wait ${Math.max(1, retryAfterSec)}s and retry.`,
-    });
+async function guardAi(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const result = await authorizeAi(req.get("authorization"), aiEnabled, async (token) => {
+    if (!firebaseAuth) throw new Error("Firebase Auth unavailable");
+    return firebaseAuth.verifyIdToken(token);
+  });
+  if (result.status !== 200) {
+    res.status(result.status).json({ error: result.error });
     return;
   }
-
-  timestamps.push(now);
-  rateBuckets.set(clientIp, timestamps);
-  if (rateBuckets.size > 5000) {
-    for (const [ip, list] of rateBuckets.entries()) {
-      if (list.every((t) => t <= windowStart)) {
-        rateBuckets.delete(ip);
-      }
-    }
+  const retryAfter = takeAiRequest(result.uid);
+  if (retryAfter) {
+    res.setHeader("Retry-After", String(retryAfter));
+    res.status(429).json({ error: "The hosted AI daily request limit has been reached." });
+    return;
   }
   next();
 }
@@ -66,61 +54,20 @@ function getGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
+      timeout: AI_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
     },
   });
 }
 
-async function withRetryAndTimeout<T>(
-  operation: () => Promise<T>,
-  retries = 1
-): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      return await Promise.race([
-        operation(),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error("AI request timed out. Please retry.")),
-            AI_TIMEOUT_MS
-          )
-        ),
-      ]);
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTransient =
-        msg.includes("503") ||
-        msg.includes("500") ||
-        msg.includes("UNAVAILABLE") ||
-        msg.includes("ECONNRESET");
-      if (attempt < retries && isTransient) {
-        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
-        continue;
-      }
-      throw err;
-    }
-  }
-  throw lastError;
-}
-
 function sendAiError(res: express.Response, err: unknown) {
-  const message =
-    err instanceof Error ? err.message : "Unexpected Gemini API error.";
-  const status =
-    message.includes("API_KEY") || message.includes("GEMINI_API_KEY")
-      ? 400
-      : message.includes("PERMISSION_DENIED")
-      ? 403
-      : message.includes("RESOURCE_EXHAUSTED")
-      ? 429
-      : message.includes("timed out")
-      ? 504
-      : 500;
-  res.status(status).json({ error: message });
+  const status = typeof err === "object" && err !== null && "status" in err
+    ? Number(err.status) : 0;
+  if (status === 429) {
+    res.status(429).json({ error: "The AI provider is at capacity. Try again later." });
+    return;
+  }
+  res.status(502).json({ error: "The AI provider could not complete this request." });
 }
 
 // Zod Validation Schemas
@@ -218,7 +165,7 @@ function validateBody<T>(
 
 async function startServer() {
   const app = express();
-  app.set("trust proxy", 1);
+  app.disable("x-powered-by");
 
   // Production HTTP security headers (iframe-compatible)
   app.use(
@@ -250,20 +197,34 @@ async function startServer() {
     next();
   });
 
-  app.use(express.json({ limit: "12mb" }));
-
   // Health check
   app.get("/api/health", (_req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY;
     res.json({
       status: "ok",
       suite: "JengaForge",
       uptimeSec: Math.round(process.uptime()),
-      aiConfigured: Boolean(apiKey && apiKey !== "MY_GEMINI_API_KEY"),
+      aiConfigured: aiEnabled,
     });
   });
 
-  app.use("/api/ai", aiRateLimiter);
+  app.use("/api/ai", (req, res, next) => {
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      res.status(405).json({ error: "Use POST for hosted AI requests." });
+      return;
+    }
+    void guardAi(req, res, next);
+  }, express.json({ limit: "12mb" }));
+  app.use("/api/ai", (error: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (typeof error !== "object" || error === null || !("type" in error)) {
+      next(error);
+      return;
+    }
+    const tooLarge = error.type === "entity.too.large";
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge ? "AI request is too large." : "Invalid JSON request.",
+    });
+  });
 
   // 1. JengaPrompts — Run, Compare, or Optimize Prompts
   app.post("/api/ai/prompt-studio", async (req, res) => {
@@ -276,8 +237,7 @@ async function startServer() {
       const ai = getGeminiClient();
 
       if (mode === "optimize") {
-        const response = await withRetryAndTimeout(() =>
-          ai.models.generateContent({
+        const response = await ai.models.generateContent({
             model: MODEL_TEXT,
             contents: `Refine and harden this prompt engineering setup for maximum reliability and clarity.\n\nCurrent System Role:\n${systemPrompt || "(none)"}\n\nCurrent Task Prompt:\n${userPrompt}\n\nConstraints:\n${constraints || "(none)"}`,
             config: {
@@ -303,15 +263,14 @@ async function startServer() {
                 ],
               },
             },
-          })
-        );
+          });
+
         res.json({ result: JSON.parse((response.text ?? "{}").trim()) });
         return;
       }
 
       if (mode === "compare") {
-        const [resA, resB] = await withRetryAndTimeout(() =>
-          Promise.all([
+        const [resA, resB] = await Promise.all([
             ai.models.generateContent({
               model: MODEL_TEXT,
               contents: userPrompt,
@@ -332,8 +291,8 @@ async function startServer() {
                 thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
               },
             }),
-          ])
-        );
+          ]);
+
         res.json({
           outputA: resA.text ?? "",
           outputB: resB.text ?? "",
@@ -341,8 +300,7 @@ async function startServer() {
         return;
       }
 
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: userPrompt,
           config: {
@@ -350,8 +308,8 @@ async function startServer() {
               .filter(Boolean)
               .join("\n\n"),
           },
-        })
-      );
+        });
+
       res.json({ output: response.text ?? "" });
     } catch (err) {
       sendAiError(res, err);
@@ -395,8 +353,7 @@ async function startServer() {
       }
 
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: {
             parts: [
@@ -443,8 +400,7 @@ async function startServer() {
               ],
             },
           },
-        })
-      );
+        });
 
       res.json({ remix: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -467,8 +423,7 @@ async function startServer() {
         )
         .join("\n\n---\n\n");
 
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Assembled Context Stack:\n\n${assembled}\n\nTest Query to Execute Against Stack:\n${testQuery || "Summarize the core operating rules and confirm readiness."}`,
           config: {
@@ -494,8 +449,7 @@ async function startServer() {
               ],
             },
           },
-        })
-      );
+        });
 
       res.json({ compiled: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -511,8 +465,7 @@ async function startServer() {
     try {
       const { prompt, styleMode, viewport } = input;
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Design and build a complete, responsive UI component/screen.\nBrief: ${prompt}\nAesthetic Mode: ${styleMode}\nTarget Viewport: ${viewport}`,
           config: {
@@ -533,8 +486,7 @@ async function startServer() {
               required: ["componentName", "previewHtml", "reactTsx", "uxNotes"],
             },
           },
-        })
-      );
+        });
 
       res.json({ ui: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -550,8 +502,7 @@ async function startServer() {
     try {
       const { agentRole, goal, context } = input;
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Agent Mode: ${agentRole}\nObjective: ${goal}\nAdditional Context: ${context || "Creator building and shipping with JengaForge in Nairobi / global market."}`,
           config: {
@@ -584,8 +535,7 @@ async function startServer() {
               required: ["planSummary", "steps"],
             },
           },
-        })
-      );
+        });
 
       res.json({ plan: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -601,8 +551,7 @@ async function startServer() {
     try {
       const { channels, focusGoal } = input;
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Creator Channel Metrics:\n${JSON.stringify(channels, null, 2)}\n\nGrowth Objective: ${focusGoal || "Increase qualified clicks and digital product conversions."}`,
           config: {
@@ -626,8 +575,7 @@ async function startServer() {
               required: ["summary", "topLever", "findings", "experiments"],
             },
           },
-        })
-      );
+        });
 
       res.json({ diagnosis: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -643,8 +591,7 @@ async function startServer() {
     try {
       const { coreNote, ctaLink, tone } = input;
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Core Build Note:\n${coreNote}\n\nTarget Link / CTA: ${ctaLink || "jengaforge.app"}\nVoice: ${tone || "Direct, technical, grounded creator tone—no hype or exclamation spam."}`,
           config: {
@@ -667,8 +614,7 @@ async function startServer() {
               ],
             },
           },
-        })
-      );
+        });
 
       res.json({ repurposed: JSON.parse((response.text ?? "{}").trim()) });
     } catch (err) {
@@ -684,16 +630,14 @@ async function startServer() {
     try {
       const { lessonTitle, level, question } = input;
       const ai = getGeminiClient();
-      const response = await withRetryAndTimeout(() =>
-        ai.models.generateContent({
+      const response = await ai.models.generateContent({
           model: MODEL_TEXT,
           contents: `Module: ${lessonTitle} (${level})\nLearner Question or Practice Submission:\n${question}`,
           config: {
             systemInstruction:
               "You are a SafariLearn instructor teaching practical AI engineering from beginner to pro. Give clear, direct, hands-on explanations with one concrete example and one quick check-yourself exercise.",
           },
-        })
-      );
+        });
 
       res.json({ answer: response.text ?? "" });
     } catch (err) {
@@ -726,8 +670,10 @@ async function startServer() {
     });
   }
 
-  const server = app.listen(PORT, "0.0.0.0", () => {
-    console.log(`JengaForge server running at http://localhost:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : PORT;
+    console.log(`JengaForge server running at http://${HOST}:${port}`);
   });
 
   const shutdown = (signal: string) => {

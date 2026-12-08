@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, Layers, Loader2, Plus, Trash2 } from "lucide-react";
 import { ContextBlock } from "../../types/jenga";
@@ -68,7 +69,7 @@ export function JengaContext({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/context-compile", {
+      const res = await aiFetch("/api/ai/context-compile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

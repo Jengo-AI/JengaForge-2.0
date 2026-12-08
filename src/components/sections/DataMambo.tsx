@@ -1,3 +1,4 @@
+import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { BarChart3, Loader2, Plus } from "lucide-react";
 import { ChannelMetric } from "../../types/jenga";
@@ -61,7 +62,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/ai/datamambo", {
+      const res = await aiFetch("/api/ai/datamambo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channels, focusGoal }),

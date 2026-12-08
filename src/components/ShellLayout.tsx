@@ -114,7 +114,7 @@ export function ShellLayout({
             <span className="text-[#0A0A0A] font-medium">{ownedSkillsCount}</span>
           </div>
           <div className="flex items-center justify-between text-xs font-mono text-[#6B6A63] tabular-nums">
-            <span>KahawaPay Net</span>
+            <span>KahawaPay Demo</span>
             <span className="text-[#0A0A0A] font-medium">
               KES {ledgerTotalKes.toLocaleString()}
             </span>

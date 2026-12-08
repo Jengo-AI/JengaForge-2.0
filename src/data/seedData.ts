@@ -521,7 +521,7 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
     payer: "0712 *** 842",
     method: "M-Pesa",
     amountKes: 1500,
-    status: "Settled",
+    status: "Simulated",
   },
   {
     id: "tx-103",
@@ -530,7 +530,7 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
     payer: "kevin@studio.ke",
     method: "PromptSoko",
     amountKes: 1200,
-    status: "Settled",
+    status: "Simulated",
   },
   {
     id: "tx-102",
@@ -539,7 +539,7 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
     payer: "0724 *** 119",
     method: "M-Pesa",
     amountKes: 350,
-    status: "Settled",
+    status: "Simulated",
   },
   {
     id: "tx-101",
@@ -548,7 +548,7 @@ export const INITIAL_LEDGER: LedgerEntry[] = [
     payer: "amina@design.co.ke",
     method: "Card",
     amountKes: 3500,
-    status: "Settled",
+    status: "Simulated",
   },
 ];
 

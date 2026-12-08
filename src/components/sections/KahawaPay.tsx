@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Check, Coffee, Copy, CreditCard, Plus, Smartphone, X } from "lucide-react";
+import { Coffee, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { LedgerEntry, PaymentLink } from "../../types/jenga";
 
 interface KahawaPayProps {
@@ -8,7 +8,6 @@ interface KahawaPayProps {
   onCreateLink: (link: Omit<PaymentLink, "id" | "active" | "paymentsCount">) => void;
   onRecordPayment: (
     linkId: string,
-    payer: string,
     method: "M-Pesa" | "Card"
   ) => void;
 }
@@ -22,15 +21,13 @@ export function KahawaPay({
   const [showCreate, setShowCreate] = useState(false);
   const [checkoutLink, setCheckoutLink] = useState<PaymentLink | null>(null);
   const [payMethod, setPayMethod] = useState<"M-Pesa" | "Card">("M-Pesa");
-  const [payerContact, setPayerContact] = useState("0712 345 678");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
   const [type, setType] = useState<PaymentLink["type"]>("Tip / Kahawa");
   const [amountKes, setAmountKes] = useState("500");
   const [rail, setRail] = useState<PaymentLink["rail"]>("M-Pesa + Card");
 
-  const totalSettled = ledger.reduce((sum, entry) => sum + entry.amountKes, 0);
+  const demoVolume = ledger.reduce((sum, entry) => sum + entry.amountKes, 0);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,24 +44,10 @@ export function KahawaPay({
     setShowCreate(false);
   };
 
-  const handleCopy = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(`https://kahawa.pay/l/${id}`);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1600);
-    } catch {
-      // ignore
-    }
-  };
-
   const handleCheckoutSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!checkoutLink) return;
-    onRecordPayment(
-      checkoutLink.id,
-      payerContact.trim() || "0712 *** 678",
-      payMethod
-    );
+    onRecordPayment(checkoutLink.id, payMethod);
     setCheckoutLink(null);
   };
 
@@ -79,8 +62,7 @@ export function KahawaPay({
             KahawaPay
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-            Collect creator tips, workshop seats, and digital skill payouts over
-            M-Pesa STK and international cards.
+            Demo only. Preview an M-Pesa or card checkout without collecting funds or entering payment details.
           </p>
         </div>
 
@@ -89,7 +71,7 @@ export function KahawaPay({
           className="px-4 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#FFF6C9] whitespace-nowrap shrink-0"
         >
           {showCreate ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          <span>{showCreate ? "Close Form" : "New Payment Link"}</span>
+          <span>{showCreate ? "Close Form" : "New Demo Checkout"}</span>
         </button>
       </div>
 
@@ -97,35 +79,35 @@ export function KahawaPay({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#0A0A0A] text-[#FAF9F5]">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#FFD100]">
-            Settled Balance
+            Demo Volume
           </div>
           <div className="font-display text-3xl font-bold mt-1">
-            KES {totalSettled.toLocaleString()}
+            KES {demoVolume.toLocaleString()}
           </div>
           <div className="font-mono text-xs text-[#DCDACF] mt-1">
-            ~${Math.round(totalSettled / 130).toLocaleString()} USD equivalent
+            ~${Math.round(demoVolume / 130).toLocaleString()} USD equivalent
           </div>
         </div>
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B6A63]">
-            Active Checkout Links
+            Demo Checkouts
           </div>
           <div className="font-display text-3xl font-bold mt-1">
             {links.length}
           </div>
           <div className="font-mono text-xs text-[#6B6A63] mt-1">
-            M-Pesa Paybill &amp; Card enabled
+            Payment providers are not connected
           </div>
         </div>
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B6A63]">
-            Recorded Settlements
+            Demo Transactions
           </div>
           <div className="font-display text-3xl font-bold mt-1">
             {ledger.length}
           </div>
           <div className="font-mono text-xs text-[#6B6A63] mt-1">
-            Includes PromptSoko licensing
+            Includes demo PromptSoko unlocks
           </div>
         </div>
       </div>
@@ -136,7 +118,7 @@ export function KahawaPay({
           className="border-2 border-[#0A0A0A] rounded-[8px] p-6 bg-[#FFF6C9]/40 space-y-4"
         >
           <div className="font-display text-lg font-bold">
-            Create KahawaPay Link
+            Create Demo Checkout
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input
@@ -211,7 +193,7 @@ export function KahawaPay({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex gap-2">
               <button
                 type="button"
@@ -238,20 +220,11 @@ export function KahawaPay({
                 <span>Card</span>
               </button>
             </div>
-            <input
-              type="text"
-              value={payerContact}
-              onChange={(e) => setPayerContact(e.target.value)}
-              placeholder={
-                payMethod === "M-Pesa" ? "07XX XXX XXX" : "payer@domain.com"
-              }
-              className="px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
-            />
             <button
               type="submit"
               className="py-2 px-4 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FAF9F5]"
             >
-              Confirm KES {checkoutLink.amountKes.toLocaleString()} Settlement
+              Simulate KES {checkoutLink.amountKes.toLocaleString()}
             </button>
           </div>
         </form>
@@ -282,7 +255,7 @@ export function KahawaPay({
                     KES {link.amountKes.toLocaleString()}
                   </div>
                   <div className="font-mono text-[11px] text-[#6B6A63]">
-                    {link.paymentsCount} paid
+                    {link.paymentsCount} tests
                   </div>
                 </div>
               </div>
@@ -293,23 +266,7 @@ export function KahawaPay({
                   className="flex-1 py-1.5 px-3 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-xs font-mono uppercase font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-[#FFF6C9]"
                 >
                   <Coffee className="w-3.5 h-3.5" />
-                  <span>Open Checkout</span>
-                </button>
-                <button
-                  onClick={() => handleCopy(link.id)}
-                  className="py-1.5 px-3 bg-transparent border-2 border-[#0A0A0A] rounded-[6px] text-xs font-mono uppercase inline-flex items-center gap-1 hover:bg-[#FFF6C9]"
-                >
-                  {copiedId === link.id ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Link</span>
-                    </>
-                  )}
+                  <span>Open Demo Checkout</span>
                 </button>
               </div>
             </div>
@@ -319,7 +276,7 @@ export function KahawaPay({
         {/* Ledger */}
         <div className="lg:col-span-7 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5] space-y-3">
           <div className="font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63]">
-            Settlement Ledger
+            Demo Ledger
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm tabular-nums">
@@ -328,7 +285,7 @@ export function KahawaPay({
                   <th className="py-2 pr-3">When</th>
                   <th className="py-2 px-3">Item</th>
                   <th className="py-2 px-3">Rail</th>
-                  <th className="py-2 pl-3 text-right">Amount</th>
+                  <th className="py-2 pl-3 text-right">Demo amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,15 +299,12 @@ export function KahawaPay({
                     </td>
                     <td className="py-2.5 px-3">
                       <div className="font-medium">{tx.description}</div>
-                      <div className="font-mono text-[11px] text-[#6B6A63]">
-                        {tx.payer}
-                      </div>
                     </td>
                     <td className="py-2.5 px-3 font-mono text-xs">
                       {tx.method}
                     </td>
                     <td className="py-2.5 pl-3 text-right font-mono text-xs font-bold whitespace-nowrap">
-                      +KES {tx.amountKes.toLocaleString()}
+                      KES {tx.amountKes.toLocaleString()}
                     </td>
                   </tr>
                 ))}
