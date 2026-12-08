@@ -10,6 +10,7 @@
 |---|---|
 | [`DESIGN.md`](./DESIGN.md) | Jengo AI Design Language v1.0 tokens, typography, hazard stripe, component anatomy, and voice rules |
 | [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | Full-stack Express + Vite architecture, cross-suite state flow, Gemini API gateway, and security boundaries |
+| [`docs/VERCEL_PREVIEW.md`](./docs/VERCEL_PREVIEW.md) | Protected Vercel deployment and isolated Firebase setup |
 | [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) | Request/response contracts and error codes for `/api/health` and `/api/ai/*` endpoints |
 
 ---
@@ -44,7 +45,8 @@
 
 ## Environment Variables
 
-Hosted AI is **off by default**. For a separately configured, single-instance
+The [Vercel preview](./docs/VERCEL_PREVIEW.md) does not enable hosted AI.
+For a separately configured, single-instance
 preview, set `ENABLE_HOSTED_AI=true`, `FIREBASE_AUTH_PROJECT_ID` (the client
 Auth project's ID), `GEMINI_MODEL` (a model verified for the account), and the
 server-only `GEMINI_API_KEY`. The server requires a verified Firebase ID token

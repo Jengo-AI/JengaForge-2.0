@@ -23,7 +23,7 @@ export function ShellLayout({
   children,
 }: ShellLayoutProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const { user, isSigningIn, authError, signInWithGoogle, signOutUser, clearAuthError } =
+  const { user, isSigningIn, syncAvailable, authError, signInWithGoogle, signOutUser, clearAuthError } =
     useFirebaseAuth();
 
   const currentToolMeta = JENGA_TOOLS.find((t) => t.id === activeTool);
@@ -144,11 +144,11 @@ export function ShellLayout({
           ) : (
             <button
               onClick={() => void signInWithGoogle()}
-              disabled={isSigningIn}
+              disabled={isSigningIn || !syncAvailable}
               className="w-full py-2 px-3 bg-[#0A0A0A] text-[#FFD100] border-2 border-[#0A0A0A] rounded-[6px] text-xs font-mono uppercase tracking-[0.06em] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 disabled:opacity-60"
             >
               <LogIn className="w-3.5 h-3.5" />
-              <span>{isSigningIn ? "Signing in..." : "Sign in to Sync"}</span>
+              <span>{!syncAvailable ? "Local demo · Sync off" : isSigningIn ? "Signing in..." : "Sign in to Sync"}</span>
             </button>
           )}
         </div>

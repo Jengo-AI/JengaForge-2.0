@@ -13,7 +13,7 @@ import {
 } from "firebase/firestore";
 import {
   auth,
-  db,
+  getDatabase,
   googleProvider,
   handleFirestoreError,
   OperationType,
@@ -22,6 +22,7 @@ import {
 interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
+  syncAvailable: boolean;
   isSigningIn: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<User | null>;
@@ -33,9 +34,15 @@ const FirebaseContext = createContext<FirebaseContextValue | undefined>(
   undefined
 );
 
+function isPreviewUser(user: User) {
+  return user.emailVerified && user.email === "aicreatorske@gmail.com"
+    && user.providerData.some((provider) => provider.providerId === "google.com");
+}
+
 async function syncUserDocuments(user: User) {
   if (!user.emailVerified) return;
 
+  const db = getDatabase();
   const publicRef = doc(db, "users", user.uid);
   const privateRef = doc(db, "users", user.uid, "private", "info");
 
@@ -79,17 +86,24 @@ export function FirebaseProvider({
   children: React.ReactNode;
 }) {
   const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(!auth);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!auth) return;
     const unsub = onAuthStateChanged(auth, (nextUser) => {
+      if (nextUser && !isPreviewUser(nextUser)) {
+        setUser(null);
+        setAuthReady(true);
+        setAuthError("This Google account does not have preview access.");
+        return;
+      }
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
         void syncUserDocuments(nextUser).catch((err) => {
-          console.error("User profile sync warning:", err);
+          console.error("User profile sync warning:", err instanceof Error ? err.message : "Unknown error");
         });
       }
     });
@@ -97,10 +111,16 @@ export function FirebaseProvider({
   }, []);
 
   const signInWithGoogle = async (): Promise<User | null> => {
+    if (!auth) return null;
     setIsSigningIn(true);
     setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
+      if (!isPreviewUser(cred.user)) {
+        await signOut(auth);
+        setAuthError("This Google account does not have preview access.");
+        return null;
+      }
       return cred.user;
     } catch (err) {
       const message =
@@ -116,7 +136,7 @@ export function FirebaseProvider({
 
   const signOutUser = async () => {
     setAuthError(null);
-    await signOut(auth);
+    if (auth) await signOut(auth);
   };
 
   return (
@@ -124,6 +144,7 @@ export function FirebaseProvider({
       value={{
         user,
         authReady,
+        syncAvailable: Boolean(auth),
         isSigningIn,
         authError,
         signInWithGoogle,
