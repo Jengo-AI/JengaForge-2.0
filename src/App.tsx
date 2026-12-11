@@ -253,42 +253,49 @@ export default function App() {
 
   // VibeShare KE Handlers
   const handleUpvoteVibe = async (id: string) => {
+    if (!vibes.some((project) => project.id === id && project.authorId)) return false;
     const activeUser = await requireSignedInUser("upvote projects");
-    if (!activeUser) return;
+    if (!activeUser) return false;
     const isUpvoted = upvotedVibeIds.includes(id);
-    setUpvotedVibeIds((prev) =>
-      isUpvoted ? prev.filter((v) => v !== id) : [...prev, id]
-    );
     await toggleVibeUpvote(activeUser, id, isUpvoted);
+    setUpvotedVibeIds((prev) =>
+      isUpvoted ? prev.filter((v) => v !== id) : prev.includes(id) ? prev : [...prev, id]
+    );
+    return true;
   };
 
   const handleAddVibeComment = async (id: string, text: string) => {
+    if (!vibes.some((project) => project.id === id && project.authorId)) return false;
     const activeUser = await requireSignedInUser("post feedback");
-    if (!activeUser) return;
+    if (!activeUser) return false;
     await addVibeComment(activeUser, id, text);
+    return true;
   };
 
   const handlePublishVibe = async (
     proj: Omit<VibeProject, "id" | "upvotes" | "createdAt" | "comments">
   ) => {
     const activeUser = await requireSignedInUser("publish to VibeShare KE");
-    if (!activeUser) return;
+    if (!activeUser) return false;
     await publishVibeProject(activeUser, proj);
+    return true;
   };
 
   // BookShare KE Handlers
   const handleToggleBorrow = async (id: string, borrowerName: string) => {
     const target = books.find((b) => b.id === id);
-    if (!target) return;
+    if (!target?.ownerId) return false;
     const activeUser = await requireSignedInUser("swap physical books");
-    if (!activeUser) return;
+    if (!activeUser) return false;
     await toggleBookBorrow(activeUser, target, borrowerName);
+    return true;
   };
 
   const handleAddBook = async (book: Omit<PhysicalBook, "id" | "available">) => {
     const activeUser = await requireSignedInUser("list a book on BookShare KE");
-    if (!activeUser) return;
+    if (!activeUser) return false;
     await publishPhysicalBook(activeUser, book);
+    return true;
   };
 
   // DataMambo Handler
@@ -394,9 +401,9 @@ export default function App() {
             projects={vibes}
             upvotedProjectIds={upvotedVibeIds}
             isCloudBacked={Boolean(user)}
-            onUpvote={(id) => void handleUpvoteVibe(id)}
-            onAddComment={(id, text) => void handleAddVibeComment(id, text)}
-            onPublishProject={(p) => void handlePublishVibe(p)}
+            onUpvote={handleUpvoteVibe}
+            onAddComment={handleAddVibeComment}
+            onPublishProject={handlePublishVibe}
           />
         );
       case "bookshare":
@@ -404,8 +411,8 @@ export default function App() {
           <BookShareKE
             books={books}
             currentUserId={user?.uid}
-            onToggleBorrow={(id, name) => void handleToggleBorrow(id, name)}
-            onAddBook={(b) => void handleAddBook(b)}
+            onToggleBorrow={handleToggleBorrow}
+            onAddBook={handleAddBook}
           />
         );
       case "bunifuagent":

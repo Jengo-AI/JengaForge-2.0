@@ -1,3 +1,4 @@
+import { downloadGrowthJson, promptShortlist } from "../../lib/suiteGrowthTools";
 import React, { useMemo, useState } from "react";
 import { Check, Copy, Plus, Search, X } from "lucide-react";
 import { PromptListing } from "../../types/jenga";
@@ -235,6 +236,10 @@ export function PromptSoko({
             <option value="title">Title: A–Z</option>
           </select>
         </label>
+        <button type="button" disabled={!filtered.length} className="underline disabled:opacity-50"
+          onClick={() => downloadGrowthJson("promptsoko-shortlist.json", promptShortlist(filtered))}>
+          Download filtered shortlist (JSON)
+        </button>
         <span aria-live="polite">{filtered.length} {filtered.length === 1 ? "listing" : "listings"}</span>
         {(category !== "All" || search || availability !== "all" || sort !== "default") && (
           <button type="button" onClick={resetFilters} className="underline">Reset filters</button>

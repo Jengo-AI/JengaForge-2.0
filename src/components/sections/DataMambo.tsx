@@ -1,3 +1,4 @@
+import { downloadGrowthJson, metricSnapshot } from "../../lib/suiteGrowthTools";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { BarChart3, Loader2, Plus } from "lucide-react";
@@ -88,6 +89,10 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
             ? "Showing workspace entries only. Older entries may include example defaults; check them against your source before reporting."
             : "No channel metrics yet. Enter counts for a reporting period to compare channels."}
       </p>
+      <button type="button" disabled={totals.rows.length === 0} className="text-sm underline disabled:opacity-50"
+        onClick={() => downloadGrowthJson("datamambo-snapshot.json", metricSnapshot(channels))}>
+        Download current comparison (JSON)
+      </button>
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#FAF9F5]">
