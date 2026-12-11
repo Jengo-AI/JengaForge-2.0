@@ -50,7 +50,7 @@ export function OverviewHub({
               Build, ship, and get paid from one AI workbench.
             </h1>
             <p className="text-[15px] leading-relaxed text-[#6B6A63] max-w-2xl">
-              JengaForge unites 12 purpose-built workspaces: prompt &amp; context
+              JengaForge unites {JENGA_TOOLS.length} purpose-built workspaces: prompt &amp; context
               engineering, visual remixing, UI synthesis, autonomous execution,
               Kenyan builder networks, analytics, and creator payouts.
             </p>
@@ -83,7 +83,7 @@ export function OverviewHub({
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#DCDACF]">
                   Workspaces
                 </div>
-                <div className="font-display text-2xl font-bold mt-0.5">12</div>
+                <div className="font-display text-2xl font-bold mt-0.5">{JENGA_TOOLS.length}</div>
               </div>
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#DCDACF]">
@@ -140,7 +140,7 @@ export function OverviewHub({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter 12 tools..."
+            placeholder={`Filter ${JENGA_TOOLS.length} tools...`}
             className="w-full pl-9 pr-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px] placeholder:text-[#6B6A63] focus:outline-none focus:bg-[#FFF6C9]/40"
           />
         </div>

@@ -20,6 +20,10 @@ import {
   ToolId,
   VibeProject,
 } from "./types/jenga";
+import { RetryableSection } from "./components/RetryableSection";
+import { BrowserOfflineNotice } from "./components/BrowserOfflineNotice";
+import { ThumbnailSafi } from "./components/sections/ThumbnailSafi";
+import { WorkflowStacks } from "./components/sections/WorkflowStacks";
 import { ShellLayout } from "./components/ShellLayout";
 import { OverviewHub } from "./components/sections/OverviewHub";
 import { PromptSoko } from "./components/sections/PromptSoko";
@@ -67,6 +71,8 @@ import {
 
 export default function App() {
   const [activeTool, setActiveTool] = useState<ToolId>("overview");
+  const [stackTitle, setStackTitle] = useState("");
+  const [stackSteps, setStackSteps] = useState<ToolId[]>([]);
   const { user, authReady, signInWithGoogle } = useFirebaseAuth();
 
   // Community feeds (synced from Firestore)
@@ -333,6 +339,10 @@ export default function App() {
 
   const renderSection = () => {
     switch (activeTool) {
+      case "thumbnailsafi":
+        return <ThumbnailSafi />;
+      case "workflowstacks":
+        return <WorkflowStacks onSelect={setActiveTool} title={stackTitle} setTitle={setStackTitle} steps={stackSteps} setSteps={setStackSteps} />;
       case "overview":
         return (
           <OverviewHub
@@ -450,7 +460,8 @@ export default function App() {
           </div>
         </div>
       )}
-      {renderSection()}
+      <BrowserOfflineNotice />
+      <RetryableSection key={activeTool} label="This workspace">{renderSection()}</RetryableSection>
     </ShellLayout>
   );
 }

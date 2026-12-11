@@ -48,6 +48,7 @@ export function ToolMotifIcon({
           <rect x="3" y="16" width="18" height="4" />
         </svg>
       );
+    case "thumbnailsafi":
     case "vizprompts":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
@@ -56,6 +57,7 @@ export function ToolMotifIcon({
           <path d="M11 16l3-3 2 2 3-4" />
         </svg>
       );
+    case "workflowstacks":
     case "jengacontext":
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
