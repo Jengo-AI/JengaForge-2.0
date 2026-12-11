@@ -67,7 +67,7 @@ export function ShellLayout({
             <ToolMotifIcon id="overview" className="w-4 h-4 shrink-0" />
             <span>Suite Overview</span>
             <span className="ml-auto font-mono text-[11px] tabular-nums opacity-80">
-              12
+              {JENGA_TOOLS.length}
             </span>
           </button>
         </div>

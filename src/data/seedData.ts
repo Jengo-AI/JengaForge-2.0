@@ -13,6 +13,18 @@ import {
 
 export const JENGA_TOOLS: ToolMeta[] = [
   {
+    id: "thumbnailsafi", index: "13", name: "Thumbnail Safi",
+    tagline: "Local thumbnail preview and PNG export",
+    description: "Compose a yellow-title thumbnail from an optional photo and download a 16:9 PNG.",
+    stage: "Build", status: "Shipped",
+  },
+  {
+    id: "workflowstacks", index: "14", name: "Workflow Stacks",
+    tagline: "Build reusable creator checklists",
+    description: "Arrange tools in sequence and export a stack locally as JSON.",
+    stage: "Connect & Ship", status: "Shipped",
+  },
+  {
     id: "promptsoko",
     index: "01",
     name: "PromptSoko",

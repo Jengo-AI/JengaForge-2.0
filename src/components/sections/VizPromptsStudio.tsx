@@ -1,5 +1,7 @@
+import { videoFrameSize } from "../../lib/creativePhaseTwo";
+import { compileVisualPrompt, VISUAL_DNA_FIELDS, type VisualDNA, type VisualOutput } from "../../lib/creativeWorkbench";
 import { aiFetch } from "../../lib/aiFetch";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, Upload, Wand2 } from "lucide-react";
 import { VIZ_PRESET_ASSETS } from "../../data/seedData";
 
@@ -31,6 +33,58 @@ export function VizPromptsStudio() {
   const [directive, setDirective] = useState(
     "Keep the main diagonal roof silhouette and foreground shadow geometry, but convert textures into flat matte screenprint ink layers."
   );
+
+  const [visualDNA, setVisualDNA] = useState<VisualDNA>({});
+  const [visualOutput, setVisualOutput] = useState<VisualOutput>("image");
+  const [briefRatio, setBriefRatio] = useState("4:3");
+  const visualExport = compileVisualPrompt(visualOutput, visualDNA, briefRatio, directive);
+  const downloadVisualBrief = () => {
+    const blob = new Blob([JSON.stringify(visualExport, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "vizprompts-visual-brief.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [localFrame, setLocalFrame] = useState<{ image: string; time: number } | null>(null);
+  const [frameError, setFrameError] = useState("");
+  useEffect(() => {
+    if (!videoFile) return;
+    const url = URL.createObjectURL(videoFile);
+    setVideoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [videoFile]);
+
+  const captureLocalFrame = () => {
+    const video = videoRef.current;
+    if (!video || video.readyState < 2 || video.seeking) {
+      setFrameError("Wait for the video to load and finish seeking.");
+      return;
+    }
+    const size = videoFrameSize(video.videoWidth, video.videoHeight);
+    if (!size) {
+      setFrameError("The browser could not decode this frame.");
+      return;
+    }
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas is unavailable.");
+      video.pause();
+      context.drawImage(video, 0, 0, size.width, size.height);
+      setLocalFrame({ image: canvas.toDataURL("image/jpeg", 0.8), time: video.currentTime });
+      setFrameError("");
+    } catch {
+      setFrameError("This frame could not be captured.");
+    }
+  };
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +163,58 @@ export function VizPromptsStudio() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-12 border-2 border-[#0A0A0A] rounded-[8px] bg-[#FAF9F5] p-5 space-y-4" aria-labelledby="visual-dna-title">
+          <h2 id="visual-dna-title" className="font-display text-lg font-bold">Visual DNA brief</h2>
+          <p className="text-sm text-[#6B6A63]">Describe the reference yourself. The local brief includes the selected ratio and the remix directive below, but never the source image. No model analyzes or generates media here.</p>
+          <div className="space-y-2 border border-[#DCDACF] rounded-[6px] p-3">
+            <label htmlFor="visual-local-video" className="block text-sm font-semibold">Optional local video reference</label>
+            <input id="visual-local-video" type="file" accept="video/mp4,video/webm,.mp4,.webm" onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              setFrameError("");
+              if (!["video/mp4", "video/webm"].includes(file.type) || file.size > 50 * 1024 * 1024) {
+                setFrameError("Choose an MP4 or WebM at most 50 MB.");
+                return;
+              }
+              setVideoUrl("");
+              setLocalFrame(null);
+              setVideoFile(file);
+            }} className="block w-full text-sm" />
+            <p className="text-xs">Seek to a frame and capture it as a visual reference for your notes. The video and captured frame stay here and are not sent to the hosted remix or included in the export.</p>
+            {videoFile && videoUrl && <div className="space-y-2">
+              <video ref={videoRef} controls playsInline preload="metadata" src={videoUrl} onError={() => setFrameError("This browser could not play the selected video.")} aria-label="Local reference video" className="max-h-48 w-full" />
+              <button type="button" onClick={captureLocalFrame} className="border border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm">Capture current frame</button>
+              <button type="button" onClick={() => { setVideoFile(null); setVideoUrl(""); setLocalFrame(null); setFrameError(""); }} className="ml-2 underline text-sm">Remove local video</button>
+            </div>}
+            {frameError && <div role="status" className="text-sm">{frameError}</div>}
+            {localFrame && <figure className="space-y-1">
+              <img src={localFrame.image} alt="Captured local reference frame" className="max-h-48 max-w-full rounded-[6px]" />
+              <figcaption className="text-xs">Captured at {localFrame.time.toFixed(1)} s</figcaption>
+            </figure>}
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {VISUAL_DNA_FIELDS.map(([key, label]) => (
+              <label key={key} className="text-sm font-semibold">
+                {label}
+                <input value={visualDNA[key] ?? ""} onChange={(e) => setVisualDNA((prev) => ({ ...prev, [key]: e.target.value }))} maxLength={240} className="block w-full mt-1 px-2 py-1 rounded-[6px] border border-[#0A0A0A] font-normal" />
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-3 items-center">
+            <label htmlFor="visual-output" className="text-sm font-semibold">Prompt target</label>
+            <select id="visual-output" value={visualOutput} onChange={(e) => setVisualOutput(e.target.value as VisualOutput)} className="border-2 border-[#0A0A0A] rounded-[6px] px-2 py-1 text-sm">
+              <option value="image">Image</option>
+              <option value="video">Video</option>
+            </select>
+            <label htmlFor="visual-brief-ratio" className="text-sm font-semibold">Brief aspect ratio</label>
+            <select id="visual-brief-ratio" value={briefRatio} onChange={(e) => setBriefRatio(e.target.value)} className="border-2 border-[#0A0A0A] rounded-[6px] px-2 py-1 text-sm">
+              {["4:3", "16:9", "9:16", "1:1"].map((ratio) => <option key={ratio}>{ratio}</option>)}
+            </select>
+            <button type="button" onClick={downloadVisualBrief} className="border-2 border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm font-semibold">Download brief JSON</button>
+          </div>
+          <textarea aria-label="Compiled visual prompt" readOnly value={visualExport.prompt} rows={5} className="w-full border border-[#DCDACF] rounded-[6px] p-2 text-sm font-mono" />
+        </section>
         {/* Source Visual + Controls */}
         <div className="lg:col-span-5 space-y-4 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
           <div className="flex items-center justify-between">

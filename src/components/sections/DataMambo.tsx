@@ -2,6 +2,7 @@ import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { BarChart3, Loader2, Plus } from "lucide-react";
 import { ChannelMetric } from "../../types/jenga";
+import { buildManualChannel, channelComparison, metricSource } from "../../lib/dataMamboComparison";
 
 interface DataMamboProps {
   channels: ChannelMetric[];
@@ -25,37 +26,23 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
 
   const [newPlatform, setNewPlatform] =
     useState<ChannelMetric["platform"]>("Instagram");
-  const [newImpressions, setNewImpressions] = useState("42000");
-  const [newEngagement, setNewEngagement] = useState("5.9");
-  const [newClicks, setNewClicks] = useState("1120");
-
-  const totals = useMemo(() => {
-    const impressions = channels.reduce((s, c) => s + c.impressions, 0);
-    const clicks = channels.reduce((s, c) => s + c.clicks, 0);
-    const conversions = channels.reduce((s, c) => s + c.conversions, 0);
-    const avgEng =
-      channels.length > 0
-        ? channels.reduce((s, c) => s + c.engagementRate, 0) / channels.length
-        : 0;
-    const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
-    return { impressions, clicks, conversions, avgEng, ctr };
-  }, [channels]);
-
-  const maxImpressions = Math.max(
-    ...channels.map((c) => c.impressions),
-    1
-  );
+  const [metrics, setMetrics] = useState({
+    followers: "", impressions: "", engagement: "", clicks: "", conversions: "",
+  });
+  const [formError, setFormError] = useState<string | null>(null);
+  const totals = useMemo(() => channelComparison(channels), [channels]);
+  const maxImpressions = totals.rows.reduce((max, row) => Math.max(max, row.impressions), 1);
 
   const handleAddChannel = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddChannel({
-      platform: newPlatform,
-      followers: 5200,
-      impressions: Math.max(100, Number(newImpressions) || 10000),
-      engagementRate: Math.max(0.1, Number(newEngagement) || 3.5),
-      clicks: Math.max(0, Number(newClicks) || 400),
-      conversions: 24,
-    });
+    const channel = buildManualChannel(newPlatform, metrics);
+    if (!channel) {
+      setFormError("Enter nonnegative whole counts and an engagement rate from 0 to 100.");
+      return;
+    }
+    setFormError(null);
+    setDiagnosis(null);
+    onAddChannel(channel);
   };
 
   const runDiagnosis = async () => {
@@ -65,7 +52,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
       const res = await aiFetch("/api/ai/datamambo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channels, focusGoal }),
+        body: JSON.stringify({ channels: totals.rows, focusGoal }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Analysis failed.");
@@ -89,11 +76,18 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
           DataMambo
         </h1>
         <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-          Inspect cross-channel impressions, engagement rate, CTR, and
-          conversions—then diagnose bottlenecks with Gemini.
+          Compare snapshots entered in this workspace. Data is not synced from social platforms.
+          Compare rows from the same reporting period; this view does not measure trends.
         </p>
       </div>
 
+      <p className="text-sm text-[#6B6A63]">
+        {totals.sample
+          ? "Showing demo samples, not actual performance. Add a workspace entry to exclude the samples."
+          : totals.rows.length
+            ? "Showing workspace entries only. Older entries may include example defaults; check them against your source before reporting."
+            : "No channel metrics yet. Enter counts for a reporting period to compare channels."}
+      </p>
       {/* KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#FAF9F5]">
@@ -109,7 +103,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
             Avg Engagement
           </div>
           <div className="font-display text-2xl font-bold mt-1">
-            {totals.avgEng.toFixed(1)}%
+            {totals.avgEng === null ? "N/A" : `${totals.avgEng.toFixed(1)}%`}
           </div>
         </div>
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#FAF9F5]">
@@ -117,7 +111,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
             Link Clicks (CTR)
           </div>
           <div className="font-display text-2xl font-bold mt-1">
-            {totals.clicks.toLocaleString()} ({totals.ctr.toFixed(2)}%)
+            {totals.clicks.toLocaleString()} ({totals.ctr === null ? "N/A" : `${totals.ctr.toFixed(2)}%`})
           </div>
         </div>
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#0A0A0A] text-[#FAF9F5]">
@@ -138,7 +132,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
           </div>
 
           <div className="space-y-3">
-            {channels.map((ch) => {
+            {totals.rows.map((ch) => {
               const widthPct = Math.round(
                 (ch.impressions / maxImpressions) * 100
               );
@@ -146,7 +140,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
                 <div key={ch.id} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                     <span className="font-semibold text-[#0A0A0A]">
-                      {ch.platform}
+                      {ch.platform} · {metricSource(ch)}
                     </span>
                     <span className="text-[#6B6A63]">
                       {ch.impressions.toLocaleString()} impr ·{" "}
@@ -177,9 +171,9 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
                 </tr>
               </thead>
               <tbody>
-                {channels.map((ch) => {
+                {totals.rows.map((ch) => {
                   const cvr =
-                    ch.clicks > 0 ? (ch.conversions / ch.clicks) * 100 : 0;
+                    ch.clicks > 0 ? (ch.conversions / ch.clicks) * 100 : null;
                   return (
                     <tr
                       key={ch.id}
@@ -198,7 +192,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
                         {ch.conversions}
                       </td>
                       <td className="py-2.5 pl-3 text-right font-mono text-xs font-semibold">
-                        {cvr.toFixed(1)}%
+                        {cvr === null ? "N/A" : `${cvr.toFixed(1)}%`}
                       </td>
                     </tr>
                   );
@@ -210,9 +204,10 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
           {/* Quick Add Row */}
           <form
             onSubmit={handleAddChannel}
-            className="pt-3 border-t border-[#DCDACF] grid grid-cols-2 sm:grid-cols-5 gap-2"
+            className="pt-3 border-t border-[#DCDACF] grid grid-cols-2 sm:grid-cols-4 gap-2"
           >
             <select
+              aria-label="Platform"
               value={newPlatform}
               onChange={(e) =>
                 setNewPlatform(e.target.value as ChannelMetric["platform"])
@@ -225,28 +220,28 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
               <option value="TikTok">TikTok</option>
               <option value="YouTube">YouTube</option>
             </select>
-            <input
-              type="number"
-              value={newImpressions}
-              onChange={(e) => setNewImpressions(e.target.value)}
-              placeholder="Impressions"
-              className="px-2.5 py-1.5 text-xs bg-transparent border-2 border-[#0A0A0A] rounded-[6px] tabular-nums"
-            />
-            <input
-              type="number"
-              step="0.1"
-              value={newEngagement}
-              onChange={(e) => setNewEngagement(e.target.value)}
-              placeholder="Eng %"
-              className="px-2.5 py-1.5 text-xs bg-transparent border-2 border-[#0A0A0A] rounded-[6px] tabular-nums"
-            />
-            <input
-              type="number"
-              value={newClicks}
-              onChange={(e) => setNewClicks(e.target.value)}
-              placeholder="Clicks"
-              className="px-2.5 py-1.5 text-xs bg-transparent border-2 border-[#0A0A0A] rounded-[6px] tabular-nums"
-            />
+            {(Object.entries({
+              followers: "Followers",
+              impressions: "Impressions",
+              engagement: "Engagement %",
+              clicks: "Link clicks",
+              conversions: "Conversions",
+            }) as Array<[keyof typeof metrics, string]>).map(([key, label]) => (
+              <label key={key} className="text-xs">
+                {label}
+                <input
+                  type="number"
+                  min={0}
+                  max={key === "engagement" ? 100 : undefined}
+                  step={key === "engagement" ? "any" : "1"}
+                  required
+                  value={metrics[key]}
+                  onChange={(e) => setMetrics({ ...metrics, [key]: e.target.value })}
+                  className="block w-full px-2.5 py-1.5 text-xs bg-transparent border-2 border-[#0A0A0A] rounded-[6px] tabular-nums"
+                />
+              </label>
+            ))}
+            {formError && <p role="alert" className="col-span-full text-sm">{formError}</p>}
             <button
               type="submit"
               className="col-span-2 sm:col-span-1 px-3 py-1.5 bg-[#0A0A0A] text-[#FFD100] rounded-[6px] text-xs font-mono uppercase inline-flex items-center justify-center gap-1"
@@ -271,7 +266,7 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
             />
             <button
               onClick={runDiagnosis}
-              disabled={loading}
+              disabled={loading || totals.rows.length === 0}
               className="w-full py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#FFF6C9] disabled:opacity-60"
             >
               {loading ? (

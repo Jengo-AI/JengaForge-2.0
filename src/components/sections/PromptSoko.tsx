@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Check, Copy, Plus, Search, X } from "lucide-react";
 import { PromptListing } from "../../types/jenga";
+import { filterPromptCatalog, selectVisiblePrompt, type PromptCatalogFacets } from "../../lib/promptSokoCatalog";
 
 interface PromptSokoProps {
   listings: PromptListing[];
@@ -23,6 +24,8 @@ export function PromptSoko({
 }: PromptSokoProps) {
   const [category, setCategory] = useState<"All" | PromptListing["category"]>("All");
   const [search, setSearch] = useState("");
+  const [availability, setAvailability] = useState<PromptCatalogFacets["availability"]>("all");
+  const [sort, setSort] = useState<PromptCatalogFacets["sort"]>("default");
   const [selectedId, setSelectedId] = useState<string | null>(
     listings[0]?.id ?? null
   );
@@ -37,21 +40,17 @@ export function PromptSoko({
   const [newSummary, setNewSummary] = useState("");
   const [newTemplate, setNewTemplate] = useState("");
 
-  const filtered = useMemo(() => {
-    return listings.filter((item) => {
-      const catMatch = category === "All" || item.category === category;
-      const q = search.trim().toLowerCase();
-      const textMatch =
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.summary.toLowerCase().includes(q) ||
-        item.author.toLowerCase().includes(q);
-      return catMatch && textMatch;
-    });
-  }, [listings, category, search]);
+  const filtered = useMemo(() => filterPromptCatalog(listings, {
+    category, query: search, availability, sort,
+  }), [listings, category, search, availability, sort]);
+  const activeListing = selectVisiblePrompt(filtered, selectedId);
 
-  const activeListing =
-    listings.find((l) => l.id === selectedId) ?? filtered[0] ?? null;
+  const resetFilters = () => {
+    setCategory("All");
+    setSearch("");
+    setAvailability("all");
+    setSort("default");
+  };
 
   const handleCopy = async (text: string, id: string) => {
     try {
@@ -191,6 +190,7 @@ export function PromptSoko({
             <button
               key={cat}
               onClick={() => setCategory(cat)}
+              aria-pressed={category === cat}
               className={`px-3 py-1.5 text-xs font-mono uppercase tracking-[0.08em] rounded-[6px] border-2 transition-colors whitespace-nowrap ${
                 category === cat
                   ? "bg-[#0A0A0A] text-[#FFD100] border-[#0A0A0A]"
@@ -208,15 +208,43 @@ export function PromptSoko({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search catalog"
             placeholder="Search skills or authors..."
             className="w-full pl-9 pr-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px] placeholder:text-[#6B6A63]"
           />
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <label>
+          Access{" "}
+          <select className="rounded border-2 border-[#DCDACF] bg-transparent p-1" value={availability}
+            onChange={(e) => setAvailability(e.target.value as PromptCatalogFacets["availability"])}>
+            <option value="all">All listings</option>
+            <option value="unlocked">Unlocked</option>
+            <option value="preview">Preview only</option>
+          </select>
+        </label>
+        <label>
+          Sort{" "}
+          <select className="rounded border-2 border-[#DCDACF] bg-transparent p-1" value={sort}
+            onChange={(e) => setSort(e.target.value as PromptCatalogFacets["sort"])}>
+            <option value="default">Catalog order</option>
+            <option value="price-low">Price: low to high</option>
+            <option value="price-high">Price: high to low</option>
+            <option value="title">Title: A–Z</option>
+          </select>
+        </label>
+        <span aria-live="polite">{filtered.length} {filtered.length === 1 ? "listing" : "listings"}</span>
+        {(category !== "All" || search || availability !== "all" || sort !== "default") && (
+          <button type="button" onClick={resetFilters} className="underline">Reset filters</button>
+        )}
+      </div>
+
       {/* Split Grid: Catalog + Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 space-y-3">
+          {filtered.length === 0 && <p className="text-sm text-[#6B6A63]">No listings match these filters.</p>}
           {filtered.map((item) => {
             const isSelected = activeListing?.id === item.id;
             return (
@@ -240,7 +268,7 @@ export function PromptSoko({
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="font-mono text-[11px] text-[#6B6A63] uppercase tracking-[0.08em]">
-                      {item.category} · {item.author} · {item.sales} sales
+                      {item.category} · {item.author} · {item.sales} demo unlocks
                     </div>
                     <h3 className="font-display text-lg font-bold text-[#0A0A0A] mt-1">
                       {item.title}

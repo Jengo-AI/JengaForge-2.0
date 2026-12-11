@@ -1,7 +1,7 @@
-import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Copy, Layers, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, Plus, Trash2 } from "lucide-react";
 import { ContextBlock } from "../../types/jenga";
+import { compileContextPacket, CONTEXT_BLOCK_LIMIT, CONTEXT_FORMATS, CONTEXT_TITLE_LIMIT, downloadContextPacket, type ContextFormat } from "../../lib/contextPacket";
 
 interface JengaContextProps {
   blocks: ContextBlock[];
@@ -11,13 +11,6 @@ interface JengaContextProps {
   onAddBlock: (block: Omit<ContextBlock, "id">) => void;
 }
 
-interface CompiledResult {
-  compiledPacket: string;
-  tokenSavingsPct: number;
-  auditFindings: string[];
-  testOutput: string;
-}
-
 export function JengaContext({
   blocks,
   onToggleBlock,
@@ -25,30 +18,29 @@ export function JengaContext({
   onDeleteBlock,
   onAddBlock,
 }: JengaContextProps) {
-  const [testQuery, setTestQuery] = useState(
-    "Write a 2-sentence release note for KahawaPay supporting KES 1,500 PromptSoko payouts."
-  );
+  const [format, setFormat] = useState<ContextFormat>("xml");
   const [newTitle, setNewTitle] = useState("");
   const [newKind, setNewKind] = useState<ContextBlock["kind"]>("Domain Docs");
   const [newContent, setNewContent] = useState("");
+  const [status, setStatus] = useState("");
 
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [compiled, setCompiled] = useState<CompiledResult | null>(null);
-  const [copied, setCopied] = useState(false);
+  const output = useMemo(() => {
+    try {
+      return { result: compileContextPacket(blocks, format), error: "" };
+    } catch (error) {
+      return { result: null, error: error instanceof Error ? error.message : "Couldn't compile the context packet." };
+    }
+  }, [blocks, format]);
 
-  const activeBlocks = useMemo(
-    () => blocks.filter((b) => b.enabled),
-    [blocks]
-  );
-
-  const estTokens = useMemo(() => {
-    const chars = activeBlocks.reduce(
-      (sum, b) => sum + b.title.length + b.content.length,
-      0
-    );
-    return Math.ceil(chars / 4);
-  }, [activeBlocks]);
+  const copyPacket = async () => {
+    if (!output.result) return;
+    try {
+      await navigator.clipboard.writeText(output.result.packet);
+      setStatus("Copied.");
+    } catch {
+      setStatus("Couldn't copy to the clipboard. Download the packet instead.");
+    }
+  };
 
   const handleAddBlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,41 +57,6 @@ export function JengaContext({
     setNewContent("");
   };
 
-  const compileContext = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await aiFetch("/api/ai/context-compile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          blocks: activeBlocks,
-          testQuery,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Compilation failed.");
-      setCompiled(data.compiled);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to compile context stack."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copyPacket = async () => {
-    if (!compiled) return;
-    try {
-      await navigator.clipboard.writeText(compiled.compiledPacket);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // ignore
-    }
-  };
-
   return (
     <div className="space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#DCDACF] pb-6">
@@ -111,17 +68,16 @@ export function JengaContext({
             JengaContext
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-            Stack, reorder, and weight system context blocks. Audit conflicts,
-            compress redundant tokens, and verify model grounding before deploy.
+            Build a reusable context packet from enabled blocks in the order shown. Compile, preview, and export locally without sending your blocks to an AI model.
           </p>
         </div>
 
         <div className="border-2 border-[#0A0A0A] rounded-[8px] px-4 py-3 bg-[#FAF9F5] tabular-nums shrink-0">
           <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#6B6A63]">
-            Active Stack Budget
+            Export size estimate
           </div>
           <div className="font-display text-xl font-bold">
-            {activeBlocks.length} blocks · ~{estTokens.toLocaleString()} tokens
+            {output.result ? `${output.result.activeCount} blocks · ~${output.result.estimatedTokens.toLocaleString()} tokens` : "No export"}
           </div>
         </div>
       </div>
@@ -154,21 +110,23 @@ export function JengaContext({
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => onMoveBlock(idx, -1)}
-                      aria-label="Move block up"
+                      aria-label={`Move ${block.title} up`}
+                      disabled={idx === 0}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => onMoveBlock(idx, 1)}
-                      aria-label="Move block down"
+                      aria-label={`Move ${block.title} down`}
+                      disabled={idx === blocks.length - 1}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => onDeleteBlock(block.id)}
-                      aria-label="Delete block"
+                      aria-label={`Delete ${block.title}`}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -198,10 +156,14 @@ export function JengaContext({
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
+                aria-label="Block title"
+                maxLength={CONTEXT_TITLE_LIMIT}
+                required
                 placeholder="Block title"
                 className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
               />
               <select
+                aria-label="Block type"
                 value={newKind}
                 onChange={(e) =>
                   setNewKind(e.target.value as ContextBlock["kind"])
@@ -218,6 +180,9 @@ export function JengaContext({
               rows={2}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
+              aria-label="Block content"
+              maxLength={CONTEXT_BLOCK_LIMIT}
+              required
               placeholder="Paste rule, schema, or domain fact..."
               className="w-full px-3 py-2 text-sm font-mono bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
             />
@@ -231,87 +196,46 @@ export function JengaContext({
           </form>
         </div>
 
-        {/* Right: Test Query & Compiled Packet */}
-        <div className="lg:col-span-6 space-y-4">
+        <div className="lg:col-span-6 min-w-0 space-y-4">
           <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5] space-y-3">
-            <label className="block font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63]">
-              Grounding Test Query
+            <label className="block text-sm font-bold">
+              Export format
+              <select
+                value={format}
+                onChange={(event) => { setStatus(""); setFormat(event.target.value as ContextFormat); }}
+                className="block w-full mt-1 px-3 py-2 border-2 rounded-[6px]"
+              >
+                {Object.entries(CONTEXT_FORMATS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
             </label>
-            <textarea
-              rows={2}
-              value={testQuery}
-              onChange={(e) => setTestQuery(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
-            />
-            <button
-              onClick={compileContext}
-              disabled={loading || activeBlocks.length === 0}
-              className="w-full py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#FFF6C9] disabled:opacity-60"
-            >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Layers className="w-4 h-4" />
-              )}
-              <span>Compile &amp; Audit Context Stack</span>
-            </button>
+            <p className="text-xs text-[#6B6A63]">
+              Only enabled blocks are exported, in the displayed order. Token count is a rough character-based estimate, not a model tokenizer.
+            </p>
+            {output.result ? (
+              <div className="flex flex-wrap gap-2">
+                <button onClick={copyPacket} className="px-3 py-2 rounded-[6px] border-2 inline-flex items-center gap-2 text-sm">
+                  <Copy className="w-4 h-4" /> Copy packet
+                </button>
+                <button
+                  onClick={() => {
+                    if (!output.result) return;
+                    downloadContextPacket(output.result.packet, format);
+                    setStatus("Download started.");
+                  }}
+                  className="px-3 py-2 rounded-[6px] border-2 bg-[#FFD100] inline-flex items-center gap-2 text-sm font-semibold"
+                >
+                  <Download className="w-4 h-4" /> Download packet
+                </button>
+              </div>
+            ) : <p role="status" className="text-sm">{output.error}</p>}
+            {status && <p role="status" className="text-sm">{status}</p>}
           </div>
-
-          {error && (
-            <div className="p-4 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[8px] text-sm">
-              {error}
-            </div>
-          )}
-
-          {compiled && (
-            <div className="space-y-4">
-              <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#FFF6C9] space-y-2">
-                <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em]">
-                  <span className="font-bold">Conflict &amp; Signal Audit</span>
-                  <span className="tabular-nums font-bold">
-                    {compiled.tokenSavingsPct}% compression
-                  </span>
-                </div>
-                <ul className="space-y-1 text-sm">
-                  {compiled.auditFindings.map((f, i) => (
-                    <li key={i}>· {f}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#FAF9F5] space-y-2">
-                <div className="font-mono text-xs uppercase tracking-[0.08em] text-[#6B6A63]">
-                  Grounded Test Query Output
-                </div>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                  {compiled.testOutput}
-                </p>
-              </div>
-
-              <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#0A0A0A] text-[#FAF9F5] p-4 space-y-2">
-                <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-[#FFD100]">
-                  <span>Compiled XML Context Packet</span>
-                  <button
-                    onClick={copyPacket}
-                    className="inline-flex items-center gap-1 text-[#FAF9F5] hover:text-[#FFD100]"
-                  >
-                    {copied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-                <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap text-[#FAF9F5]/90">
-                  {compiled.compiledPacket}
-                </pre>
-              </div>
+          {output.result && (
+            <div className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#0A0A0A] text-[#FAF9F5] p-4 space-y-2">
+              <h2 className="font-mono text-xs uppercase tracking-[0.08em] text-[#FFD100]">Compiled {CONTEXT_FORMATS[format]} context packet</h2>
+              <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words max-h-[540px] overflow-auto text-[#FAF9F5]/90">
+                {output.result.packet}
+              </pre>
             </div>
           )}
         </div>
