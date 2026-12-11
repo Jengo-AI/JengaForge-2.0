@@ -26,6 +26,7 @@ export function ShellLayout({
   const { user, isSigningIn, syncAvailable, authError, signInWithGoogle, signOutUser, clearAuthError } =
     useFirebaseAuth();
 
+  const workspaceCountLabel = `All ${JENGA_TOOLS.length} workspaces`;
   const currentToolMeta = JENGA_TOOLS.find((t) => t.id === activeTool);
 
   const handleNavClick = (id: ToolId) => {
@@ -54,10 +55,11 @@ export function ShellLayout({
       <div className="h-1.5 w-full jengo-hazard-stripe shrink-0" />
 
       {/* Nav Items */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav aria-label="Workspaces" className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         <div>
           <button
             onClick={() => handleNavClick("overview")}
+            aria-current={activeTool === "overview" ? "page" : undefined}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-[6px] text-sm font-medium transition-colors whitespace-nowrap ${
               activeTool === "overview"
                 ? "bg-[#0A0A0A] text-[#FFD100]"
@@ -86,6 +88,7 @@ export function ShellLayout({
                     <button
                       key={tool.id}
                       onClick={() => handleNavClick(tool.id)}
+                      aria-current={isActive ? "page" : undefined}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm transition-colors text-left ${
                         isActive
                           ? "bg-[#FFD100] text-[#0A0A0A] font-semibold border-2 border-[#0A0A0A]"
@@ -207,13 +210,13 @@ export function ShellLayout({
                 /
               </span>
               <span className="font-medium text-[#6B6A63] truncate">
-                {currentToolMeta ? currentToolMeta.name : "All 12 Workspaces"}
+                {currentToolMeta ? currentToolMeta.name : workspaceCountLabel}
               </span>
             </div>
           </div>
 
           {/* Zone 2: 4 concise single-line links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#6B6A63]">
+          <nav aria-label="Workspace shortcuts" className="hidden md:flex items-center gap-6 text-sm font-medium text-[#6B6A63]">
             <button
               onClick={() => onSelectTool("jengaprompts")}
               className="hover:text-[#0A0A0A] transition-colors whitespace-nowrap shrink-0"
@@ -248,7 +251,7 @@ export function ShellLayout({
               }
               className="px-4 py-2 text-xs font-mono uppercase tracking-[0.08em] font-medium bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] hover:bg-[#FFF6C9] transition-colors whitespace-nowrap shrink-0"
             >
-              {activeTool === "overview" ? "Open Studio" : "All 12 Tools"}
+              {activeTool === "overview" ? "Open JengaPrompts" : workspaceCountLabel}
             </button>
           </div>
         </header>
