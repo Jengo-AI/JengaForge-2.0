@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: npx --yes bun@1.4.5 install --frozen-lockfile --ignore-scripts
+      - run: sh scripts/vercel-install.sh
       - run: npm run lint
       - run: npm run build
       - run: npm test

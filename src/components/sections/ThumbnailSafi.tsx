@@ -1,9 +1,76 @@
 import { useEffect, useRef, useState } from "react";
 import { coverCrop, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, wrapThumbnailTitle } from "../../lib/thumbnailLayout";
 
+import {
+  compileCreatorMetadata, CREATOR_DESCRIPTION_LIMIT, CREATOR_TAGS_INPUT_LIMIT, CREATOR_TITLE_LIMIT,
+} from "../../lib/thumbnailCreatorMetadata";
+
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxFileBytes = 12 * 1024 * 1024;
 const maxPixels = 24_000_000;
+
+function CreatorMetadata({ overlayTitle }: { overlayTitle: string }) {
+  const [draft, setDraft] = useState({ title: "", description: "", tags: "" });
+  const [status, setStatus] = useState("");
+  const [format, setFormat] = useState<"text" | "json">("text");
+
+  let output: string | undefined;
+  let error: string | undefined;
+  try { output = compileCreatorMetadata(draft, format).output; }
+  catch (cause) { error = cause instanceof Error ? cause.message : "Could not prepare the metadata."; }
+
+  async function copyMetadata() {
+    if (!output) return;
+    try { await navigator.clipboard.writeText(output); setStatus("Copied metadata."); }
+    catch { setStatus("Couldn't copy. Download the metadata instead."); }
+  }
+
+  function downloadMetadata() {
+    if (!output) return;
+    const url = URL.createObjectURL(new Blob([output], {type: format === "json" ? "application/json" : "text/plain;charset=utf-8"}));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = format === "json" ? "thumbnail-safi-metadata.json" : "thumbnail-safi-metadata.txt";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus("Metadata download started.");
+  }
+
+  return <div className="grid gap-4 rounded-md border-2 p-4">
+    <div>
+      <h2 className="font-display text-xl font-bold">Video metadata</h2>
+      <p className="mt-1 text-sm text-[#57564e]">Draft the video title, description, and tags alongside your cover. This exports your own text and doesn't publish or predict performance.</p>
+    </div>
+    <label className="grid gap-1 text-sm font-semibold">Video title
+      <input className="rounded border p-2" value={draft.title} maxLength={CREATOR_TITLE_LIMIT}
+        onChange={(event) => { setDraft({ ...draft, title: event.currentTarget.value }); setStatus(""); }} />
+    </label>
+    <button type="button" disabled={!overlayTitle.trim()} className="w-fit text-sm underline disabled:opacity-40"
+      onClick={() => { setDraft({ ...draft, title: overlayTitle.trim().slice(0, CREATOR_TITLE_LIMIT) }); setStatus(""); }}>Use thumbnail title</button>
+    <label className="grid gap-1 text-sm font-semibold">Video description
+      <textarea className="rounded border p-2" rows={4} value={draft.description} maxLength={CREATOR_DESCRIPTION_LIMIT}
+        onChange={(event) => { setDraft({ ...draft, description: event.currentTarget.value }); setStatus(""); }} />
+    </label>
+    <label className="grid gap-1 text-sm font-semibold">Video tags (comma or line separated)
+      <textarea className="rounded border p-2" rows={2} value={draft.tags} maxLength={CREATOR_TAGS_INPUT_LIMIT}
+        onChange={(event) => { setDraft({ ...draft, tags: event.currentTarget.value }); setStatus(""); }} />
+    </label>
+    <label className="grid gap-1 text-sm font-semibold">Metadata export format
+      <select className="rounded border p-2" value={format} onChange={(event) => {
+        setFormat(event.currentTarget.value === "json" ? "json" : "text"); setStatus("");
+      }}>
+        <option value="text">Plain text</option>
+        <option value="json">JSON</option>
+      </select>
+    </label>
+    {error && <p className="text-sm text-[#57564e]">{error}</p>}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" disabled={!output} onClick={copyMetadata} className="rounded border px-3 py-2 disabled:opacity-40">Copy metadata</button>
+      <button type="button" disabled={!output} onClick={downloadMetadata} className="rounded bg-black px-3 py-2 text-[#ffe600] disabled:opacity-40">Download metadata</button>
+    </div>
+    <p role="status">{status}</p>
+  </div>;
+}
 
 export function ThumbnailSafi() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -104,5 +171,6 @@ export function ThumbnailSafi() {
         className="w-fit rounded bg-black px-4 py-2 font-semibold text-[#ffe600] disabled:opacity-40">Download PNG</button>
       <p role="status">{downloadStatus}</p>
     </div>
+    <CreatorMetadata overlayTitle={title} />
   </section>;
 }

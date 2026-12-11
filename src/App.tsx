@@ -51,7 +51,6 @@ import {
   recordKahawaSimulation,
   removeContextBlock,
   saveContextBlock,
-  seedCommunityIfEmpty,
   seedPersonalWorkspaceIfEmpty,
   setSafariLessonCompleted,
   subscribeContextBlocks,
@@ -73,7 +72,7 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<ToolId>("overview");
   const [stackTitle, setStackTitle] = useState("");
   const [stackSteps, setStackSteps] = useState<ToolId[]>([]);
-  const { user, authReady, signInWithGoogle } = useFirebaseAuth();
+  const { user, authReady, syncAvailable, signInWithGoogle } = useFirebaseAuth();
 
   // Community feeds (synced from Firestore)
   const [listings, setListings] = useState<PromptListing[]>(INITIAL_LISTINGS);
@@ -97,6 +96,12 @@ export default function App() {
 
   // Public community subscriptions
   useEffect(() => {
+    if (!user) {
+      setListings(INITIAL_LISTINGS);
+      setVibes(INITIAL_VIBES);
+      setBooks(INITIAL_BOOKS);
+      return;
+    }
     const unsubListings = subscribePromptListings(setListings);
     const unsubVibes = subscribeVibeProjects(setVibes);
     const unsubBooks = subscribePhysicalBooks(setBooks);
@@ -105,7 +110,7 @@ export default function App() {
       unsubVibes();
       unsubBooks();
     };
-  }, []);
+  }, [user]);
 
   // Authenticated user seed + personal real-time subscriptions
   useEffect(() => {
@@ -121,13 +126,9 @@ export default function App() {
       return;
     }
 
-    let cancelled = false;
-    void (async () => {
-      await seedCommunityIfEmpty(user);
-      await seedPersonalWorkspaceIfEmpty(user);
-    })();
-
-    if (cancelled) return;
+    void seedPersonalWorkspaceIfEmpty(user).catch(() => {
+      setNotice("Workspace sync could not be initialized. Please reload and try again.");
+    });
 
     const unsubs = [
       subscribeOwnedSkills(user.uid, setOwnedSkillIds),
@@ -150,13 +151,16 @@ export default function App() {
     ];
 
     return () => {
-      cancelled = true;
       unsubs.forEach((fn) => fn());
     };
   }, [authReady, user]);
 
   const requireSignedInUser = async (actionLabel: string) => {
     if (user) return user;
+    if (!syncAvailable) {
+      setNotice("This preview uses local examples. Firebase sync is not configured.");
+      return null;
+    }
     setNotice(`Sign in with Google to ${actionLabel} and save across sessions.`);
     return await signInWithGoogle();
   };
@@ -451,16 +455,16 @@ export default function App() {
       ownedSkillsCount={ownedSkillsCount}
       ledgerTotalKes={ledgerTotalKes}
     >
-      {notice && !user && (
+      {notice && (
         <div className="mb-6 p-3.5 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[6px] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
           <span>{notice}</span>
           <div className="flex items-center gap-3">
-            <button
+            {!user && syncAvailable && <button
               onClick={() => void signInWithGoogle()}
               className="px-3 py-1.5 bg-[#0A0A0A] text-[#FFD100] rounded-[4px] uppercase font-semibold"
             >
               Sign in with Google
-            </button>
+            </button>}
             <button onClick={() => setNotice(null)} className="underline">
               Dismiss
             </button>
