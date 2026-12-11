@@ -1,3 +1,4 @@
+import { appendPromptRevision, type PromptDraft, type PromptRevision } from "../../lib/creativePhaseTwo";
 import { buildLocalPrompt, MEDIA_PRESETS } from "../../lib/creativeWorkbench";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
@@ -39,6 +40,30 @@ export function JengaPrompts() {
   const [outputA, setOutputA] = useState<string | null>(null);
   const [outputB, setOutputB] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<string[]>([]);
+
+  const [revisions, setRevisions] = useState<PromptRevision[]>([]);
+  const [revisionStatus, setRevisionStatus] = useState("");
+  const saveRevision = () => {
+    const draft: PromptDraft = { system: systemPrompt, task: userPrompt, variantB: variantBPrompt, constraints, variables: vars, media };
+    setRevisions((history) => appendPromptRevision(history, draft));
+    setRevisionStatus("Revision saved for this visit.");
+  };
+  const restoreRevision = (revision: PromptRevision) => {
+    const draft = revision.draft;
+    setSystemPrompt(draft.system);
+    setUserPrompt(draft.task);
+    setVariantBPrompt(draft.variantB);
+    setConstraints(draft.constraints);
+    setVars({ ...draft.variables });
+    setMedia(draft.media);
+    setDiagnostics([]);
+    setOutputA(null);
+    setOutputB(null);
+    setError(null);
+    setCopyState("");
+    setRevisions((history) => appendPromptRevision(history, draft, revision.number));
+    setRevisionStatus(`Restored revision ${revision.number} as a new revision.`);
+  };
 
   const interpolate = (text: string) => {
     return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
@@ -135,6 +160,22 @@ export function JengaPrompts() {
             <span role="status" className="text-xs">{copyState}</span>
           </div>
           <textarea aria-label="Formatted local prompt" readOnly value={localPrompt} rows={5} className="w-full border border-[#DCDACF] rounded-[6px] p-2 text-sm font-mono" />
+        </section>
+        <section className="lg:col-span-12 border-2 border-[#0A0A0A] rounded-[8px] bg-[#FAF9F5] p-5 space-y-3" aria-labelledby="prompt-history-title">
+          <h2 id="prompt-history-title" className="font-display text-lg font-bold">Private prompt revisions</h2>
+          <p className="text-sm text-[#6B6A63]">Save up to 20 snapshots in memory. They disappear when you leave this workspace or reload, and are never uploaded by revision history. Restoring replaces the current draft and adds a new snapshot.</p>
+          <button type="button" onClick={saveRevision} className="border-2 border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm font-semibold">Save revision</button>
+          <span role="status" className="ml-3 text-xs">{revisionStatus}</span>
+          {revisions.length > 0 && <ol className="space-y-1">
+            {revisions.map((revision) => (
+              <li key={revision.number} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-semibold">Revision {revision.number}</span>
+                {revision.restoredFrom !== undefined && <span>· from {revision.restoredFrom}</span>}
+                <span className="min-w-0 break-words">{revision.draft.task.slice(0, 90) || "Empty task"}</span>
+                <button type="button" disabled={loading} onClick={() => restoreRevision(revision)} aria-label={`Restore revision ${revision.number}`} className="underline disabled:opacity-50">Restore</button>
+              </li>
+            ))}
+          </ol>}
         </section>
         {/* Left Constructor */}
         <div className="lg:col-span-6 space-y-4 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
