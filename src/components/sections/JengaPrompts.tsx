@@ -1,3 +1,5 @@
+import { appendPromptRevision, type PromptDraft, type PromptRevision } from "../../lib/creativePhaseTwo";
+import { buildLocalPrompt, MEDIA_PRESETS } from "../../lib/creativeWorkbench";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Loader2, Play, Sparkles, SplitSquareHorizontal } from "lucide-react";
@@ -20,12 +22,48 @@ export function JengaPrompts() {
     audience: "Nairobi technical creators",
   });
 
+  const [media, setMedia] = useState<typeof MEDIA_PRESETS[number]["id"]>("text");
+  const [copyState, setCopyState] = useState("");
+  const localPrompt = buildLocalPrompt(media, { system: systemPrompt, task: userPrompt, constraints, variables: vars });
+  const copyLocalPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(localPrompt);
+      setCopyState("Copied.");
+    } catch {
+      setCopyState("Copy unavailable. Select and copy the preview.");
+    }
+  };
+
   const [mode, setMode] = useState<"single" | "compare">("single");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [outputA, setOutputA] = useState<string | null>(null);
   const [outputB, setOutputB] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<string[]>([]);
+
+  const [revisions, setRevisions] = useState<PromptRevision[]>([]);
+  const [revisionStatus, setRevisionStatus] = useState("");
+  const saveRevision = () => {
+    const draft: PromptDraft = { system: systemPrompt, task: userPrompt, variantB: variantBPrompt, constraints, variables: vars, media };
+    setRevisions((history) => appendPromptRevision(history, draft));
+    setRevisionStatus("Revision saved for this visit.");
+  };
+  const restoreRevision = (revision: PromptRevision) => {
+    const draft = revision.draft;
+    setSystemPrompt(draft.system);
+    setUserPrompt(draft.task);
+    setVariantBPrompt(draft.variantB);
+    setConstraints(draft.constraints);
+    setVars({ ...draft.variables });
+    setMedia(draft.media);
+    setDiagnostics([]);
+    setOutputA(null);
+    setOutputB(null);
+    setError(null);
+    setCopyState("");
+    setRevisions((history) => appendPromptRevision(history, draft, revision.number));
+    setRevisionStatus(`Restored revision ${revision.number} as a new revision.`);
+  };
 
   const interpolate = (text: string) => {
     return text.replace(/\{\{(\w+)\}\}/g, (_, key) => vars[key] ?? `{{${key}}}`);
@@ -79,8 +117,7 @@ export function JengaPrompts() {
             JengaPrompts
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-            Build layered system instructions, bind live variables, optimize
-            for zero ambiguity, or benchmark Variant A against Variant B.
+            Build layered system instructions, bind live variables, and compare Variant A against Variant B when hosted AI is available.
           </p>
         </div>
 
@@ -111,6 +148,35 @@ export function JengaPrompts() {
 
       {/* Workbench */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-12 space-y-3 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]" aria-labelledby="local-prompt-title">
+          <h2 id="local-prompt-title" className="font-display text-lg font-bold">Local prompt builder</h2>
+          <p className="text-sm text-[#6B6A63]">Format the draft below with a media-specific checklist. Nothing is sent to a model.</p>
+          <div className="flex flex-wrap gap-3 items-center">
+            <label htmlFor="prompt-media" className="text-sm font-semibold">Media preset</label>
+            <select id="prompt-media" value={media} onChange={(e) => { setMedia(e.target.value as typeof media); setCopyState(""); }} className="border-2 border-[#0A0A0A] rounded-[6px] px-2 py-1 text-sm">
+              {MEDIA_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+            </select>
+            <button type="button" onClick={copyLocalPrompt} className="border-2 border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm font-semibold">Copy formatted prompt</button>
+            <span role="status" className="text-xs">{copyState}</span>
+          </div>
+          <textarea aria-label="Formatted local prompt" readOnly value={localPrompt} rows={5} className="w-full border border-[#DCDACF] rounded-[6px] p-2 text-sm font-mono" />
+        </section>
+        <section className="lg:col-span-12 border-2 border-[#0A0A0A] rounded-[8px] bg-[#FAF9F5] p-5 space-y-3" aria-labelledby="prompt-history-title">
+          <h2 id="prompt-history-title" className="font-display text-lg font-bold">Private prompt revisions</h2>
+          <p className="text-sm text-[#6B6A63]">Save up to 20 snapshots in memory. They disappear when you leave this workspace or reload, and are never uploaded by revision history. Restoring replaces the current draft and adds a new snapshot.</p>
+          <button type="button" onClick={saveRevision} className="border-2 border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm font-semibold">Save revision</button>
+          <span role="status" className="ml-3 text-xs">{revisionStatus}</span>
+          {revisions.length > 0 && <ol className="space-y-1">
+            {revisions.map((revision) => (
+              <li key={revision.number} className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="font-semibold">Revision {revision.number}</span>
+                {revision.restoredFrom !== undefined && <span>· from {revision.restoredFrom}</span>}
+                <span className="min-w-0 break-words">{revision.draft.task.slice(0, 90) || "Empty task"}</span>
+                <button type="button" disabled={loading} onClick={() => restoreRevision(revision)} aria-label={`Restore revision ${revision.number}`} className="underline disabled:opacity-50">Restore</button>
+              </li>
+            ))}
+          </ol>}
+        </section>
         {/* Left Constructor */}
         <div className="lg:col-span-6 space-y-4 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
           <div>
@@ -120,7 +186,7 @@ export function JengaPrompts() {
             <textarea
               rows={2}
               value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
+              onChange={(e) => { setSystemPrompt(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -132,7 +198,7 @@ export function JengaPrompts() {
             <textarea
               rows={4}
               value={userPrompt}
-              onChange={(e) => setUserPrompt(e.target.value)}
+              onChange={(e) => { setUserPrompt(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -158,7 +224,7 @@ export function JengaPrompts() {
             <textarea
               rows={3}
               value={constraints}
-              onChange={(e) => setConstraints(e.target.value)}
+              onChange={(e) => { setConstraints(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -175,9 +241,7 @@ export function JengaPrompts() {
                 <input
                   type="text"
                   value={val}
-                  onChange={(e) =>
-                    setVars((prev) => ({ ...prev, [key]: e.target.value }))
-                  }
+                  onChange={(e) => { setVars((prev) => ({ ...prev, [key]: e.target.value })); setCopyState(""); }}
                   className="w-full px-3 py-1.5 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
                 />
               </div>
