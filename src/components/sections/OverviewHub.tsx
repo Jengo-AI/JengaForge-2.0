@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { CreatorStage, ToolId } from "../../types/jenga";
 import { JENGA_TOOLS } from "../../data/seedData";
@@ -21,12 +21,21 @@ export function OverviewHub({
 }: OverviewHubProps) {
   const [stageFilter, setStageFilter] = useState<"All" | CreatorStage>("All");
   const [query, setQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const trimmedQuery = query.trim();
+  const filtersActive = stageFilter !== "All" || trimmedQuery !== "";
+
+  const resetFilters = () => {
+    setQuery("");
+    setStageFilter("All");
+    searchInput.current?.focus();
+  };
 
   const filteredTools = useMemo(() => {
+    const q = trimmedQuery.toLowerCase();
     return JENGA_TOOLS.filter((tool) => {
       const matchesStage =
         stageFilter === "All" || tool.stage === stageFilter;
-      const q = query.trim().toLowerCase();
       const matchesQuery =
         !q ||
         tool.name.toLowerCase().includes(q) ||
@@ -34,7 +43,7 @@ export function OverviewHub({
         tool.description.toLowerCase().includes(q);
       return matchesStage && matchesQuery;
     });
-  }, [stageFilter, query]);
+  }, [stageFilter, trimmedQuery]);
 
   return (
     <div className="space-y-10">
@@ -116,13 +125,14 @@ export function OverviewHub({
 
       {/* Filter & Search Toolbar */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DCDACF] pb-5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by workflow stage" className="flex flex-wrap items-center gap-2">
           {(["All", "Build", "Connect & Ship", "Grow & Get Paid"] as const).map(
             (stage) => (
               <button
                 key={stage}
                 onClick={() => setStageFilter(stage)}
-                className={`px-3.5 py-2 text-xs font-mono uppercase tracking-[0.08em] rounded-[6px] border-2 transition-colors whitespace-nowrap ${
+                aria-pressed={stageFilter === stage}
+                className={`min-h-11 px-3.5 py-2 text-xs font-mono uppercase tracking-[0.08em] rounded-[6px] border-2 transition-colors whitespace-nowrap ${
                   stageFilter === stage
                     ? "bg-[#0A0A0A] text-[#FFD100] border-[#0A0A0A]"
                     : "bg-transparent text-[#0A0A0A] border-[#DCDACF] hover:border-[#0A0A0A]"
@@ -134,33 +144,46 @@ export function OverviewHub({
           )}
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-[#6B6A63] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Filter ${JENGA_TOOLS.length} tools...`}
-            className="w-full pl-9 pr-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px] placeholder:text-[#6B6A63] focus:outline-none focus:bg-[#FFF6C9]/40"
-          />
+        <div role="search" aria-label="Workspace discovery" className="w-full sm:w-72">
+          <label htmlFor="workspace-search" className="block mb-1.5 text-xs font-semibold">
+            Search workspaces
+          </label>
+          <div className="relative">
+            <Search aria-hidden="true" className="w-4 h-4 text-[#6B6A63] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              ref={searchInput}
+              id="workspace-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Name or task"
+              className="w-full min-h-11 pl-9 pr-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px] placeholder:text-[#6B6A63] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A0A0A] focus:bg-[#FFF6C9]/40"
+            />
+          </div>
         </div>
       </section>
 
-      {/* 12-Section Grid */}
-      {filteredTools.length === 0 ? (
-        <div className="border-2 border-[#DCDACF] rounded-[8px] p-10 text-center space-y-3">
-          <p className="text-sm text-[#6B6A63]">
-            No JengaForge tool matched &ldquo;{query}&rdquo;.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="text-sm text-[#6B6A63]">
+          Showing {filteredTools.length} of {JENGA_TOOLS.length} workspaces
+        </p>
+        {filtersActive && (
           <button
-            onClick={() => {
-              setQuery("");
-              setStageFilter("All");
-            }}
-            className="px-4 py-2 text-xs font-mono uppercase tracking-[0.08em] border-2 border-[#0A0A0A] rounded-[6px] hover:bg-[#FFF6C9]"
+            type="button"
+            onClick={resetFilters}
+            className="min-h-11 px-4 py-2 text-xs font-mono uppercase tracking-[0.08em] border-2 border-[#0A0A0A] rounded-[6px] hover:bg-[#FFF6C9]"
           >
-            Reset Filters
+            Reset filters
           </button>
+        )}
+      </div>
+
+      {filteredTools.length === 0 ? (
+        <div className="border-2 border-[#DCDACF] rounded-[8px] p-10 text-center space-y-2">
+          <p className="font-semibold">
+            {trimmedQuery ? <>No workspaces match “{trimmedQuery}”.</> : "No workspaces in this stage."}
+          </p>
+          <p className="text-sm text-[#6B6A63]">Try a different task or reset the filters.</p>
         </div>
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
