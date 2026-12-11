@@ -1,6 +1,7 @@
 import { auth } from "./firebase";
 
 export async function aiFetch(path: `/api/ai/${string}`, init: RequestInit) {
+  if (!auth) throw new Error("Hosted AI is disabled on this preview.");
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) throw new Error("Sign in to use hosted AI.");

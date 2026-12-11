@@ -15,7 +15,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { User } from "firebase/auth";
-import { db, handleFirestoreError, OperationType } from "./firebase";
+import { getDatabase, handleFirestoreError, OperationType } from "./firebase";
 import {
   INITIAL_BOOKS,
   INITIAL_CONTEXT_BLOCKS,
@@ -53,114 +53,6 @@ export function formatTimestamp(ts: unknown, fallback = "Just now"): string {
   return fallback;
 }
 
-// Seed community collections once if empty in Firestore when a verified user is active
-export async function seedCommunityIfEmpty(user: User): Promise<void> {
-  if (!user.emailVerified) return;
-
-  try {
-    const listingsSnap = await getDocs(
-      query(
-        collection(db, "prompt_listings"),
-        where("visibility", "==", "public"),
-        limit(1)
-      )
-    );
-    if (listingsSnap.empty) {
-      const batch = writeBatch(db);
-      for (const item of INITIAL_LISTINGS) {
-        const ref = doc(db, "prompt_listings", item.id);
-        batch.set(ref, {
-          authorId: user.uid,
-          authorName: item.author.slice(0, 80),
-          visibility: "public",
-          title: item.title.slice(0, 140),
-          category: item.category,
-          priceKes: item.priceKes,
-          priceUsd: item.priceUsd,
-          sales: 0,
-          summary: item.summary.slice(0, 400),
-          promptTemplate: item.promptTemplate.slice(0, 8000),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      await batch.commit();
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, "prompt_listings");
-  }
-
-  try {
-    const vibesSnap = await getDocs(
-      query(
-        collection(db, "vibe_projects"),
-        where("visibility", "==", "public"),
-        limit(1)
-      )
-    );
-    if (vibesSnap.empty) {
-      const batch = writeBatch(db);
-      for (const proj of INITIAL_VIBES) {
-        const ref = doc(db, "vibe_projects", proj.id);
-        batch.set(ref, {
-          authorId: user.uid,
-          creator: proj.creator.slice(0, 80),
-          handle: proj.handle.slice(0, 60),
-          city: proj.city.slice(0, 60),
-          stack: proj.stack,
-          visibility: "public",
-          title: proj.title.slice(0, 140),
-          summary: proj.summary.slice(0, 1000),
-          demoUrl: proj.demoUrl.slice(0, 250),
-          image: (proj.image || "").slice(0, 300),
-          upvotes: 0,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      await batch.commit();
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, "vibe_projects");
-  }
-
-  try {
-    const booksSnap = await getDocs(
-      query(
-        collection(db, "physical_books"),
-        where("visibility", "==", "public"),
-        limit(1)
-      )
-    );
-    if (booksSnap.empty) {
-      const batch = writeBatch(db);
-      for (const bk of INITIAL_BOOKS) {
-        const ref = doc(db, "physical_books", bk.id);
-        batch.set(ref, {
-          ownerId: user.uid,
-          owner: bk.owner.slice(0, 80),
-          visibility: "public",
-          title: bk.title.slice(0, 160),
-          author: bk.author.slice(0, 100),
-          category: bk.category,
-          hub: bk.hub,
-          condition: bk.condition,
-          available: true,
-          borrowerId: "",
-          borrower: "",
-          notes: bk.notes.slice(0, 500),
-          coverImage: (bk.coverImage || "").slice(0, 300),
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      await batch.commit();
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, "physical_books");
-  }
-}
-
 // Seed user's personal workspaces if empty on first login
 export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   if (!user.emailVerified) return;
@@ -169,15 +61,15 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   try {
     const blocksSnap = await getDocs(
       query(
-        collection(db, "users", uid, "context_blocks"),
+        collection(getDatabase(), "users", uid, "context_blocks"),
         where("uid", "==", uid),
         limit(1)
       )
     );
     if (blocksSnap.empty) {
-      const batch = writeBatch(db);
+      const batch = writeBatch(getDatabase());
       INITIAL_CONTEXT_BLOCKS.forEach((b, idx) => {
-        batch.set(doc(db, "users", uid, "context_blocks", b.id), {
+        batch.set(doc(getDatabase(), "users", uid, "context_blocks", b.id), {
           uid,
           title: b.title.slice(0, 120),
           kind: b.kind,
@@ -198,15 +90,15 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   try {
     const channelsSnap = await getDocs(
       query(
-        collection(db, "users", uid, "channels"),
+        collection(getDatabase(), "users", uid, "channels"),
         where("uid", "==", uid),
         limit(1)
       )
     );
     if (channelsSnap.empty) {
-      const batch = writeBatch(db);
+      const batch = writeBatch(getDatabase());
       for (const ch of INITIAL_METRICS) {
-        batch.set(doc(db, "users", uid, "channels", ch.id), {
+        batch.set(doc(getDatabase(), "users", uid, "channels", ch.id), {
           uid,
           platform: ch.platform,
           followers: Math.round(ch.followers),
@@ -226,15 +118,15 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   try {
     const linksSnap = await getDocs(
       query(
-        collection(db, "users", uid, "payment_links"),
+        collection(getDatabase(), "users", uid, "payment_links"),
         where("uid", "==", uid),
         limit(1)
       )
     );
     if (linksSnap.empty) {
-      const batch = writeBatch(db);
+      const batch = writeBatch(getDatabase());
       for (const link of INITIAL_PAYMENT_LINKS) {
-        batch.set(doc(db, "users", uid, "payment_links", link.id), {
+        batch.set(doc(getDatabase(), "users", uid, "payment_links", link.id), {
           uid,
           title: link.title.slice(0, 140),
           type: link.type,
@@ -248,7 +140,7 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
         });
       }
       for (const tx of INITIAL_LEDGER) {
-        batch.set(doc(db, "users", uid, "ledger", tx.id), {
+        batch.set(doc(getDatabase(), "users", uid, "ledger", tx.id), {
           uid,
           description: tx.description.slice(0, 160),
           payer: tx.payer.slice(0, 120),
@@ -267,15 +159,15 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   try {
     const funnelSnap = await getDocs(
       query(
-        collection(db, "users", uid, "funnel_items"),
+        collection(getDatabase(), "users", uid, "funnel_items"),
         where("uid", "==", uid),
         limit(1)
       )
     );
     if (funnelSnap.empty) {
-      const batch = writeBatch(db);
+      const batch = writeBatch(getDatabase());
       for (const item of INITIAL_FUNNEL) {
-        batch.set(doc(db, "users", uid, "funnel_items", item.id), {
+        batch.set(doc(getDatabase(), "users", uid, "funnel_items", item.id), {
           uid,
           title: item.title.slice(0, 140),
           stage: item.stage,
@@ -293,10 +185,10 @@ export async function seedPersonalWorkspaceIfEmpty(user: User): Promise<void> {
   }
 
   try {
-    const progRef = doc(db, "users", uid, "safari_progress", "sl-1");
+    const progRef = doc(getDatabase(), "users", uid, "safari_progress", "sl-1");
     const progSnap = await getDocs(
       query(
-        collection(db, "users", uid, "safari_progress"),
+        collection(getDatabase(), "users", uid, "safari_progress"),
         where("uid", "==", uid),
         limit(1)
       )
@@ -319,7 +211,7 @@ export function subscribePromptListings(
   onData: (items: PromptListing[]) => void
 ) {
   const q = query(
-    collection(db, "prompt_listings"),
+    collection(getDatabase(), "prompt_listings"),
     where("visibility", "==", "public")
   );
   return onSnapshot(
@@ -356,7 +248,7 @@ export function subscribeVibeProjects(
   onData: (items: VibeProject[]) => void
 ) {
   const q = query(
-    collection(db, "vibe_projects"),
+    collection(getDatabase(), "vibe_projects"),
     where("visibility", "==", "public")
   );
   return onSnapshot(
@@ -397,7 +289,7 @@ export function subscribeVibeComments(
   onData: (comments: VibeProject["comments"]) => void
 ) {
   const q = query(
-    collection(db, "vibe_projects", projectId, "comments"),
+    collection(getDatabase(), "vibe_projects", projectId, "comments"),
     where("visibility", "==", "public")
   );
   return onSnapshot(
@@ -428,7 +320,7 @@ export function subscribePhysicalBooks(
   onData: (items: PhysicalBook[]) => void
 ) {
   const q = query(
-    collection(db, "physical_books"),
+    collection(getDatabase(), "physical_books"),
     where("visibility", "==", "public")
   );
   return onSnapshot(
@@ -470,7 +362,7 @@ export function subscribeOwnedSkills(
   onData: (ids: string[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "owned_skills"),
+    collection(getDatabase(), "users", uid, "owned_skills"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -489,7 +381,7 @@ export function subscribeSafariProgress(
   onData: (completedIds: string[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "safari_progress"),
+    collection(getDatabase(), "users", uid, "safari_progress"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -514,7 +406,7 @@ export function subscribeContextBlocks(
   onData: (blocks: ContextBlock[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "context_blocks"),
+    collection(getDatabase(), "users", uid, "context_blocks"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -551,7 +443,7 @@ export function subscribeUserChannels(
   onData: (channels: ChannelMetric[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "channels"),
+    collection(getDatabase(), "users", uid, "channels"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -583,7 +475,7 @@ export function subscribePaymentLinks(
   onData: (links: PaymentLink[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "payment_links"),
+    collection(getDatabase(), "users", uid, "payment_links"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -620,7 +512,7 @@ export function subscribeLedger(
   onData: (entries: LedgerEntry[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "ledger"),
+    collection(getDatabase(), "users", uid, "ledger"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -652,7 +544,7 @@ export function subscribeFunnelItems(
   onData: (items: FunnelItem[]) => void
 ) {
   const q = query(
-    collection(db, "users", uid, "funnel_items"),
+    collection(getDatabase(), "users", uid, "funnel_items"),
     where("uid", "==", uid)
   );
   return onSnapshot(
@@ -684,11 +576,11 @@ export async function purchasePromptListing(
   listing: PromptListing
 ): Promise<void> {
   const uid = user.uid;
-  const batch = writeBatch(db);
-  const ownedRef = doc(db, "users", uid, "owned_skills", listing.id);
-  const listingRef = doc(db, "prompt_listings", listing.id);
+  const batch = writeBatch(getDatabase());
+  const ownedRef = doc(getDatabase(), "users", uid, "owned_skills", listing.id);
+  const listingRef = doc(getDatabase(), "prompt_listings", listing.id);
   const txId = makeSafeId("tx");
-  const ledgerRef = doc(db, "users", uid, "ledger", txId);
+  const ledgerRef = doc(getDatabase(), "users", uid, "ledger", txId);
 
   batch.set(ownedRef, {
     uid,
@@ -727,7 +619,7 @@ export async function publishPromptListing(
   listing: Omit<PromptListing, "id" | "sales" | "owned" | "authorId">
 ): Promise<void> {
   const id = makeSafeId("ps");
-  const ref = doc(db, "prompt_listings", id);
+  const ref = doc(getDatabase(), "prompt_listings", id);
   try {
     await setDoc(ref, {
       authorId: user.uid,
@@ -756,7 +648,7 @@ export async function publishVibeProject(
   proj: Omit<VibeProject, "id" | "upvotes" | "createdAt" | "comments" | "authorId">
 ): Promise<void> {
   const id = makeSafeId("vs");
-  const ref = doc(db, "vibe_projects", id);
+  const ref = doc(getDatabase(), "vibe_projects", id);
   try {
     await setDoc(ref, {
       authorId: user.uid,
@@ -784,9 +676,9 @@ export async function toggleVibeUpvote(
   currentlyUpvoted: boolean
 ): Promise<void> {
   const uid = user.uid;
-  const projectRef = doc(db, "vibe_projects", projectId);
-  const upvoteRef = doc(db, "vibe_projects", projectId, "upvotes", uid);
-  const batch = writeBatch(db);
+  const projectRef = doc(getDatabase(), "vibe_projects", projectId);
+  const upvoteRef = doc(getDatabase(), "vibe_projects", projectId, "upvotes", uid);
+  const batch = writeBatch(getDatabase());
 
   if (currentlyUpvoted) {
     batch.delete(upvoteRef);
@@ -822,7 +714,7 @@ export async function addVibeComment(
   text: string
 ): Promise<void> {
   const id = makeSafeId("c");
-  const ref = doc(db, "vibe_projects", projectId, "comments", id);
+  const ref = doc(getDatabase(), "vibe_projects", projectId, "comments", id);
   try {
     await setDoc(ref, {
       authorId: user.uid,
@@ -845,7 +737,7 @@ export async function publishPhysicalBook(
   book: Omit<PhysicalBook, "id" | "available" | "ownerId">
 ): Promise<void> {
   const id = makeSafeId("bk");
-  const ref = doc(db, "physical_books", id);
+  const ref = doc(getDatabase(), "physical_books", id);
   try {
     await setDoc(ref, {
       ownerId: user.uid,
@@ -874,7 +766,7 @@ export async function toggleBookBorrow(
   book: PhysicalBook,
   borrowerName: string
 ): Promise<void> {
-  const ref = doc(db, "physical_books", book.id);
+  const ref = doc(getDatabase(), "physical_books", book.id);
   try {
     if (book.available) {
       await updateDoc(ref, {
@@ -901,7 +793,7 @@ export async function setSafariLessonCompleted(
   lessonId: string,
   completed: boolean
 ): Promise<void> {
-  const ref = doc(db, "users", uid, "safari_progress", lessonId);
+  const ref = doc(getDatabase(), "users", uid, "safari_progress", lessonId);
   try {
     await setDoc(ref, {
       uid,
@@ -923,7 +815,7 @@ export async function saveContextBlock(
   block: ContextBlock,
   isNew: boolean
 ): Promise<void> {
-  const ref = doc(db, "users", uid, "context_blocks", block.id);
+  const ref = doc(getDatabase(), "users", uid, "context_blocks", block.id);
   try {
     if (isNew) {
       await setDoc(ref, {
@@ -962,7 +854,7 @@ export async function removeContextBlock(
   blockId: string
 ): Promise<void> {
   try {
-    await deleteDoc(doc(db, "users", uid, "context_blocks", blockId));
+    await deleteDoc(doc(getDatabase(), "users", uid, "context_blocks", blockId));
   } catch (err) {
     handleFirestoreError(
       err,
@@ -978,7 +870,7 @@ export async function addUserChannel(
 ): Promise<void> {
   const id = makeSafeId("cm");
   try {
-    await setDoc(doc(db, "users", uid, "channels", id), {
+    await setDoc(doc(getDatabase(), "users", uid, "channels", id), {
       uid,
       platform: channel.platform,
       followers: Math.round(channel.followers),
@@ -999,7 +891,7 @@ export async function createPaymentLinkDoc(
 ): Promise<void> {
   const id = makeSafeId("kp");
   try {
-    await setDoc(doc(db, "users", uid, "payment_links", id), {
+    await setDoc(doc(getDatabase(), "users", uid, "payment_links", id), {
       uid,
       title: link.title.slice(0, 140),
       type: link.type,
@@ -1025,10 +917,10 @@ export async function recordKahawaSimulation(
   link: PaymentLink,
   method: "M-Pesa" | "Card"
 ): Promise<void> {
-  const batch = writeBatch(db);
-  const linkRef = doc(db, "users", uid, "payment_links", link.id);
+  const batch = writeBatch(getDatabase());
+  const linkRef = doc(getDatabase(), "users", uid, "payment_links", link.id);
   const txId = makeSafeId("tx");
-  const ledgerRef = doc(db, "users", uid, "ledger", txId);
+  const ledgerRef = doc(getDatabase(), "users", uid, "ledger", txId);
 
   batch.update(linkRef, {
     paymentsCount: increment(1),
@@ -1061,7 +953,7 @@ export async function createFunnelItemDoc(
 ): Promise<void> {
   const id = makeSafeId("pf");
   try {
-    await setDoc(doc(db, "users", uid, "funnel_items", id), {
+    await setDoc(doc(getDatabase(), "users", uid, "funnel_items", id), {
       uid,
       title: item.title.slice(0, 140),
       stage: item.stage,
@@ -1086,7 +978,7 @@ export async function updateFunnelStageDoc(
   nextStage: FunnelItem["stage"]
 ): Promise<void> {
   try {
-    await updateDoc(doc(db, "users", uid, "funnel_items", itemId), {
+    await updateDoc(doc(getDatabase(), "users", uid, "funnel_items", itemId), {
       stage: nextStage,
       updatedAt: serverTimestamp(),
     });

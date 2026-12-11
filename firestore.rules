@@ -25,7 +25,10 @@ service cloud.firestore {
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      // The protected website alone does not restrict direct Firestore access.
+      return isSignedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email == 'aicreatorske@gmail.com'
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     function isOwner(userId) {
@@ -232,11 +235,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // Health check document for connection validation
-    match /test/{docId} {
-      allow get: if docId == 'connection';
-    }
-
     // Admins collection (read-only by owner)
     match /admins/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
@@ -364,8 +362,8 @@ service cloud.firestore {
 
     // 01. PromptSoko Marketplace
     match /prompt_listings/{listingId} {
-      allow get: if isValidId(listingId) && existing().visibility == 'public';
-      allow list: if existing().visibility == 'public';
+      allow get: if isValidId(listingId) && isVerifiedUser() && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && existing().visibility == 'public';
       allow create: if isValidId(listingId) && isVerifiedUser()
         && isValidPromptListing(incoming())
         && incoming().authorId == request.auth.uid
@@ -392,8 +390,8 @@ service cloud.firestore {
 
     // 07. VibeShare KE Community Feed
     match /vibe_projects/{projectId} {
-      allow get: if isValidId(projectId) && existing().visibility == 'public';
-      allow list: if existing().visibility == 'public';
+      allow get: if isValidId(projectId) && isVerifiedUser() && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && existing().visibility == 'public';
       allow create: if isValidId(projectId) && isVerifiedUser()
         && isValidVibeProject(incoming())
         && incoming().authorId == request.auth.uid
@@ -426,7 +424,7 @@ service cloud.firestore {
 
       match /upvotes/{uid} {
         allow get: if isValidId(projectId) && isValidId(uid) && isOwner(uid);
-        allow list: if isSignedIn() && existing().uid == request.auth.uid;
+        allow list: if isVerifiedUser() && existing().uid == request.auth.uid;
         allow create: if isValidId(projectId) && isValidId(uid) && isOwner(uid)
           && isValidVibeUpvote(incoming())
           && exists(/databases/$(database)/documents/vibe_projects/$(projectId));
@@ -435,8 +433,8 @@ service cloud.firestore {
       }
 
       match /comments/{commentId} {
-        allow get: if isValidId(projectId) && isValidId(commentId) && existing().visibility == 'public';
-        allow list: if existing().visibility == 'public';
+        allow get: if isValidId(projectId) && isValidId(commentId) && isVerifiedUser() && existing().visibility == 'public';
+        allow list: if isVerifiedUser() && existing().visibility == 'public';
         allow create: if isValidId(projectId) && isValidId(commentId) && isVerifiedUser()
           && isValidVibeComment(incoming())
           && exists(/databases/$(database)/documents/vibe_projects/$(projectId));
@@ -447,8 +445,8 @@ service cloud.firestore {
 
     // 08. BookShare KE Physical Book Hubs
     match /physical_books/{bookId} {
-      allow get: if isValidId(bookId) && existing().visibility == 'public';
-      allow list: if existing().visibility == 'public';
+      allow get: if isValidId(bookId) && isVerifiedUser() && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && existing().visibility == 'public';
       allow create: if isValidId(bookId) && isVerifiedUser()
         && isValidPhysicalBook(incoming())
         && incoming().ownerId == request.auth.uid
