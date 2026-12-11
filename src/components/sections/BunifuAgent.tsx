@@ -1,3 +1,4 @@
+import { buildManualPlan } from "../../lib/suiteGrowthTools";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { CheckSquare, Loader2, Play, Square } from "lucide-react";
@@ -33,6 +34,7 @@ export function BunifuAgent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [plan, setPlan] = useState<AgentPlan | null>(null);
+  const [manual, setManual] = useState(false);
   const [doneSteps, setDoneSteps] = useState<number[]>([]);
 
   const runAgent = async () => {
@@ -47,6 +49,7 @@ export function BunifuAgent() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Agent run failed.");
+      setManual(false);
       setPlan(data.plan);
     } catch (err) {
       setError(
@@ -55,6 +58,15 @@ export function BunifuAgent() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const createChecklist = () => {
+    const draft = buildManualPlan(agentRole, goal, context);
+    if (!draft) return;
+    setError(null);
+    setDoneSteps([]);
+    setManual(true);
+    setPlan(draft);
   };
 
   const toggleStep = (idx: number) => {
@@ -67,14 +79,14 @@ export function BunifuAgent() {
     <div className="space-y-8">
       <div className="border-b border-[#DCDACF] pb-6">
         <div className="font-mono text-xs uppercase tracking-[0.12em] text-[#6B6A63]">
-          09 · Autonomous Execution Agent
+          09 · Planning Workspace
         </div>
         <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight mt-1">
           BunifuAgent
         </h1>
         <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
           Assign an agent mode and objective to break creative or engineering
-          work into four sequenced steps with ready-to-use deliverables.
+          work into reviewable steps. This workspace does not execute tasks or contact anyone.
         </p>
       </div>
 
@@ -133,6 +145,10 @@ export function BunifuAgent() {
             )}
             <span>Build Execution Plan</span>
           </button>
+          <button type="button" onClick={createChecklist} disabled={loading || !goal.trim()}
+            className="w-full border-2 border-[#DCDACF] rounded-[6px] py-2 text-sm font-semibold disabled:opacity-50">
+            Build offline checklist
+          </button>
         </div>
 
         <div className="lg:col-span-7 space-y-4">
@@ -156,7 +172,7 @@ export function BunifuAgent() {
             <div className="space-y-4">
               <div className="border-2 border-[#0A0A0A] rounded-[8px] p-4 bg-[#0A0A0A] text-[#FAF9F5]">
                 <div className="flex items-center justify-between font-mono text-xs uppercase tracking-[0.08em] text-[#FFD100]">
-                  <span>Execution Brief</span>
+                  <span>{manual ? "Offline checklist" : "Planning draft"}</span>
                   <span className="tabular-nums">
                     {doneSteps.length}/{plan.steps.length} Done
                   </span>

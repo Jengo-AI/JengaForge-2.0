@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { BookOpen, MapPin, Plus, X } from "lucide-react";
+import { useCommunityMutation } from "../../lib/useCommunityMutation";
 import { PhysicalBook } from "../../types/jenga";
 
 interface BookShareKEProps {
   books: PhysicalBook[];
   currentUserId?: string;
-  onToggleBorrow: (id: string, borrowerName: string) => void;
-  onAddBook: (book: Omit<PhysicalBook, "id" | "available">) => void;
+  onToggleBorrow: (id: string, borrowerName: string) => Promise<boolean>;
+  onAddBook: (book: Omit<PhysicalBook, "id" | "available">) => Promise<boolean>;
 }
 
 const HUBS: Array<"All" | PhysicalBook["hub"]> = [
@@ -24,16 +25,17 @@ export function BookShareKE({
   onToggleBorrow,
   onAddBook,
 }: BookShareKEProps) {
+  const { pending, error, setError, save } = useCommunityMutation();
   const [hub, setHub] = useState<"All" | PhysicalBook["hub"]>("All");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
-  const [borrowerInput, setBorrowerInput] = useState("Achieng M.");
+  const [borrowerInput, setBorrowerInput] = useState("");
 
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
   const [category, setCategory] =
     useState<PhysicalBook["category"]>("AI & Systems");
-  const [owner, setOwner] = useState("David Kamau");
+  const [owner, setOwner] = useState("");
   const [newHub, setNewHub] = useState<PhysicalBook["hub"]>("Nairobi · Kilimani");
   const [notes, setNotes] = useState("");
 
@@ -45,18 +47,19 @@ export function BookShareKE({
     });
   }, [books, hub, onlyAvailable]);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !author.trim()) return;
-    onAddBook({
+    const saved = await save("book", () => onAddBook({
       title: title.trim(),
       author: author.trim(),
       category,
-      owner: owner.trim() || "Member",
+      owner: owner.trim(),
       hub: newHub,
       condition: "Good",
-      notes: notes.trim() || "Available for 14-day peer swap at meetup hub.",
-    });
+      notes: notes.trim(),
+    }));
+    if (!saved) return;
     setTitle("");
     setAuthor("");
     setNotes("");
@@ -80,7 +83,8 @@ export function BookShareKE({
         </div>
 
         <button
-          onClick={() => setShowAdd((v) => !v)}
+          disabled={pending !== null}
+          onClick={() => { setError(""); setShowAdd((v) => !v); }}
           className="px-4 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold inline-flex items-center gap-2 hover:bg-[#FFF6C9] whitespace-nowrap shrink-0"
         >
           {showAdd ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -88,6 +92,7 @@ export function BookShareKE({
         </button>
       </div>
 
+      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
       {showAdd && (
         <form
           onSubmit={handleAdd}
@@ -96,24 +101,32 @@ export function BookShareKE({
           <div className="font-display text-lg font-bold">
             Add Hardcover / Paperback to Shelf
           </div>
+          <p className="text-sm text-[#6B6A63]">This listing is public. Use a meetup hub instead of a private address.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
+              disabled={pending !== null}
               type="text"
               required
+              maxLength={160}
+              aria-label="Book title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Book title"
               className="px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
             />
             <input
+              disabled={pending !== null}
               type="text"
               required
+              maxLength={100}
+              aria-label="Author"
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
               placeholder="Author"
               className="px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
             />
             <select
+              disabled={pending !== null}
               value={category}
               onChange={(e) =>
                 setCategory(e.target.value as PhysicalBook["category"])
@@ -126,6 +139,7 @@ export function BookShareKE({
               <option value="Fiction">Fiction</option>
             </select>
             <select
+              disabled={pending !== null}
               value={newHub}
               onChange={(e) =>
                 setNewHub(e.target.value as PhysicalBook["hub"])
@@ -141,14 +155,20 @@ export function BookShareKE({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
+              disabled={pending !== null}
               type="text"
+              maxLength={80}
+              aria-label="Public display name"
               value={owner}
               onChange={(e) => setOwner(e.target.value)}
               placeholder="Owner name"
               className="px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
             />
             <input
+              disabled={pending !== null}
               type="text"
+              maxLength={500}
+              aria-label="Public swap note"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Pickup landmark or swap note"
@@ -158,9 +178,10 @@ export function BookShareKE({
           <div className="flex justify-end">
             <button
               type="submit"
+              disabled={pending !== null}
               className="px-5 py-2 bg-[#0A0A0A] text-[#FFD100] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold"
             >
-              Publish Book
+              {pending === "book" ? "Saving…" : "Publish Book"}
             </button>
           </div>
         </form>
@@ -187,6 +208,7 @@ export function BookShareKE({
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-xs font-mono uppercase cursor-pointer">
             <input
+              disabled={pending !== null}
               type="checkbox"
               checked={onlyAvailable}
               onChange={(e) => setOnlyAvailable(e.target.checked)}
@@ -195,7 +217,10 @@ export function BookShareKE({
             <span>Available Only</span>
           </label>
           <input
+              disabled={pending !== null}
             type="text"
+            maxLength={80}
+            aria-label="Public borrower name"
             value={borrowerInput}
             onChange={(e) => setBorrowerInput(e.target.value)}
             placeholder="Your borrower name"
@@ -267,10 +292,8 @@ export function BookShareKE({
                 </div>
 
                 <button
-                  disabled={!book.available && !canReturn}
-                  onClick={() =>
-                    onToggleBorrow(book.id, borrowerInput.trim() || "Member")
-                  }
+                  disabled={pending !== null || !book.ownerId || (!book.available && !canReturn)}
+                  onClick={() => void save(book.id, () => onToggleBorrow(book.id, borrowerInput.trim()))}
                   className={`w-full py-2 text-xs font-mono uppercase tracking-[0.08em] font-semibold border-2 border-[#0A0A0A] rounded-[6px] inline-flex items-center justify-center gap-2 disabled:opacity-50 ${
                     book.available
                       ? "bg-[#FFD100] text-[#0A0A0A] hover:bg-[#FFF6C9]"
@@ -279,7 +302,11 @@ export function BookShareKE({
                 >
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>
-                    {book.available
+                    {pending === book.id
+                      ? "Saving…"
+                      : !book.ownerId
+                      ? "Example listing"
+                      : book.available
                       ? "Request Physical Swap"
                       : canReturn
                       ? `Return (${book.borrower || "Checked Out"})`
