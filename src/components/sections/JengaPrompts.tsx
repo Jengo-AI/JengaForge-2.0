@@ -1,3 +1,4 @@
+import { buildLocalPrompt, MEDIA_PRESETS } from "../../lib/creativeWorkbench";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Loader2, Play, Sparkles, SplitSquareHorizontal } from "lucide-react";
@@ -19,6 +20,18 @@ export function JengaPrompts() {
     product: "KahawaPay",
     audience: "Nairobi technical creators",
   });
+
+  const [media, setMedia] = useState<typeof MEDIA_PRESETS[number]["id"]>("text");
+  const [copyState, setCopyState] = useState("");
+  const localPrompt = buildLocalPrompt(media, { system: systemPrompt, task: userPrompt, constraints, variables: vars });
+  const copyLocalPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(localPrompt);
+      setCopyState("Copied.");
+    } catch {
+      setCopyState("Copy unavailable. Select and copy the preview.");
+    }
+  };
 
   const [mode, setMode] = useState<"single" | "compare">("single");
   const [loading, setLoading] = useState(false);
@@ -79,8 +92,7 @@ export function JengaPrompts() {
             JengaPrompts
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
-            Build layered system instructions, bind live variables, optimize
-            for zero ambiguity, or benchmark Variant A against Variant B.
+            Build layered system instructions, bind live variables, and compare Variant A against Variant B when hosted AI is available.
           </p>
         </div>
 
@@ -111,6 +123,19 @@ export function JengaPrompts() {
 
       {/* Workbench */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-12 space-y-3 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]" aria-labelledby="local-prompt-title">
+          <h2 id="local-prompt-title" className="font-display text-lg font-bold">Local prompt builder</h2>
+          <p className="text-sm text-[#6B6A63]">Format the draft below with a media-specific checklist. Nothing is sent to a model.</p>
+          <div className="flex flex-wrap gap-3 items-center">
+            <label htmlFor="prompt-media" className="text-sm font-semibold">Media preset</label>
+            <select id="prompt-media" value={media} onChange={(e) => { setMedia(e.target.value as typeof media); setCopyState(""); }} className="border-2 border-[#0A0A0A] rounded-[6px] px-2 py-1 text-sm">
+              {MEDIA_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+            </select>
+            <button type="button" onClick={copyLocalPrompt} className="border-2 border-[#0A0A0A] rounded-[6px] px-3 py-1 text-sm font-semibold">Copy formatted prompt</button>
+            <span role="status" className="text-xs">{copyState}</span>
+          </div>
+          <textarea aria-label="Formatted local prompt" readOnly value={localPrompt} rows={5} className="w-full border border-[#DCDACF] rounded-[6px] p-2 text-sm font-mono" />
+        </section>
         {/* Left Constructor */}
         <div className="lg:col-span-6 space-y-4 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5]">
           <div>
@@ -120,7 +145,7 @@ export function JengaPrompts() {
             <textarea
               rows={2}
               value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
+              onChange={(e) => { setSystemPrompt(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -132,7 +157,7 @@ export function JengaPrompts() {
             <textarea
               rows={4}
               value={userPrompt}
-              onChange={(e) => setUserPrompt(e.target.value)}
+              onChange={(e) => { setUserPrompt(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -158,7 +183,7 @@ export function JengaPrompts() {
             <textarea
               rows={3}
               value={constraints}
-              onChange={(e) => setConstraints(e.target.value)}
+              onChange={(e) => { setConstraints(e.target.value); setCopyState(""); }}
               className="w-full px-3 py-2 text-sm font-mono bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
             />
           </div>
@@ -175,9 +200,7 @@ export function JengaPrompts() {
                 <input
                   type="text"
                   value={val}
-                  onChange={(e) =>
-                    setVars((prev) => ({ ...prev, [key]: e.target.value }))
-                  }
+                  onChange={(e) => { setVars((prev) => ({ ...prev, [key]: e.target.value })); setCopyState(""); }}
                   className="w-full px-3 py-1.5 text-sm bg-transparent border-2 border-[#0A0A0A] rounded-[6px]"
                 />
               </div>

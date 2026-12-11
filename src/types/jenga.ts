@@ -1,5 +1,7 @@
 export type ToolId =
   | "overview"
+  | "thumbnailsafi"
+  | "workflowstacks"
   | "promptsoko"
   | "safarilearn"
   | "jengaprompts"
