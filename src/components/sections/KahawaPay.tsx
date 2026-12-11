@@ -1,3 +1,4 @@
+import { rehearsePayment, type PaymentScenario } from "../../lib/suiteGrowthTools";
 import React, { useState } from "react";
 import { Coffee, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { LedgerEntry, PaymentLink } from "../../types/jenga";
@@ -18,6 +19,8 @@ export function KahawaPay({
   onCreateLink,
   onRecordPayment,
 }: KahawaPayProps) {
+  const [scenario, setScenario] = useState<PaymentScenario>("pending");
+  const rehearsal = rehearsePayment(scenario);
   const [showCreate, setShowCreate] = useState(false);
   const [checkoutLink, setCheckoutLink] = useState<PaymentLink | null>(null);
   const [payMethod, setPayMethod] = useState<"M-Pesa" | "Card">("M-Pesa");
@@ -75,6 +78,20 @@ export function KahawaPay({
         </button>
       </div>
 
+      <section className="border-2 border-[#DCDACF] rounded-[8px] p-5 space-y-3" aria-label="Payment failure rehearsal">
+        <h2 className="font-display font-bold">Sandbox failure rehearsal</h2>
+        <p className="text-sm text-[#6B6A63]">Synthetic examples only. No payment provider is contacted, and no ledger entry is created.</p>
+        <label className="block text-sm">
+          Simulated response{" "}
+          <select className="border rounded p-1 bg-transparent" value={scenario}
+            onChange={(e) => setScenario(e.target.value as PaymentScenario)}>
+            <option value="pending">Pending confirmation</option>
+            <option value="declined">Declined or cancelled</option>
+            <option value="mismatch">Amount or reference mismatch</option>
+          </select>
+        </label>
+        <p aria-live="polite" className="text-sm"><strong>{rehearsal.title}:</strong> {rehearsal.guidance}</p>
+      </section>
       {/* Balance Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
         <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#0A0A0A] text-[#FAF9F5]">
