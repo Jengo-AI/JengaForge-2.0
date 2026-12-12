@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function validBlockId(blockId) {
+      return blockId.matches('^cb-[a-f0-9-]{36}$');
+    }
+
+    function validBlock(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.kind in ['System Rules', 'Domain Docs', 'Few-Shot', 'Constraints']
+        && data.weight in ['Critical', 'High', 'Supporting']
+        && data.enabled is bool
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 4000
+        && data.order is int && data.order >= 0 && data.order <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId}/context_blocks/{blockId} {
+      allow get: if isOwner(userId) && validBlockId(blockId);
+      allow list: if isOwner(userId) && request.query.limit <= 100;
+      allow create: if isOwner(userId) && validBlockId(blockId)
+        && validBlock(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner(userId) && validBlockId(blockId)
+        && validBlock(request.resource.data, userId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(userId) && validBlockId(blockId);
+    }
+    // Release 1 has no profile, public sharing, marketplace, or payment documents.
+  }
+}

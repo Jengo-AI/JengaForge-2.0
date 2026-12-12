@@ -21,3 +21,8 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npx --yes bun@1.4.5 audit --production
+      - name: Verify production Firestore rules on the isolated emulator
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --yes firebase-tools@15.38.1 emulators:exec --only firestore --project demo-jengaforge-production --config firebase.production.json "node tests/firestore-production-smoke.mjs"
