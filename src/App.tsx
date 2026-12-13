@@ -38,6 +38,7 @@ import { BunifuAgent } from "./components/sections/BunifuAgent";
 import { DataMambo } from "./components/sections/DataMambo";
 import { KahawaPay } from "./components/sections/KahawaPay";
 import { PostiFlow } from "./components/sections/PostiFlow";
+import { isProductionRelease } from "./lib/firebase";
 import { useFirebaseAuth } from "./contexts/FirebaseContext";
 import {
   addUserChannel,
@@ -51,6 +52,7 @@ import {
   recordKahawaSimulation,
   removeContextBlock,
   saveContextBlock,
+  saveContextOrder,
   seedPersonalWorkspaceIfEmpty,
   setSafariLessonCompleted,
   subscribeContextBlocks,
@@ -72,7 +74,10 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<ToolId>("overview");
   const [stackTitle, setStackTitle] = useState("");
   const [stackSteps, setStackSteps] = useState<ToolId[]>([]);
-  const { user, authReady, syncAvailable, signInWithGoogle } = useFirebaseAuth();
+  const { user: signedInUser, authReady, syncAvailable, signInWithGoogle } = useFirebaseAuth();
+  // Preview features keep their existing behavior; production opens only private context sync.
+  const user = isProductionRelease ? null : signedInUser;
+  const contextUser = signedInUser;
 
   // Community feeds (synced from Firestore)
   const [listings, setListings] = useState<PromptListing[]>(INITIAL_LISTINGS);
@@ -84,8 +89,11 @@ export default function App() {
   const [upvotedVibeIds, setUpvotedVibeIds] = useState<string[]>([]);
   const [safariCompletedIds, setSafariCompletedIds] = useState<string[]>(["sl-1"]);
   const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>(
-    INITIAL_CONTEXT_BLOCKS
+    isProductionRelease && contextUser ? [] : INITIAL_CONTEXT_BLOCKS
   );
+  const [contextLoaded, setContextLoaded] = useState(false);
+  const [contextFailed, setContextFailed] = useState(false);
+  const [contextSubscription, setContextSubscription] = useState(0);
   const [channels, setChannels] = useState<ChannelMetric[]>(INITIAL_METRICS);
   const [paymentLinks, setPaymentLinks] = useState<PaymentLink[]>(
     INITIAL_PAYMENT_LINKS
@@ -93,6 +101,16 @@ export default function App() {
   const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
   const [funnelItems, setFunnelItems] = useState<FunnelItem[]>(INITIAL_FUNNEL);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isProductionRelease || !contextUser) return;
+    setContextFailed(false);
+    setContextLoaded(false);
+    return subscribeContextBlocks(contextUser.uid, (rows) => {
+      setContextBlocks(rows);
+      setContextLoaded(true);
+    }, () => setContextFailed(true));
+  }, [contextUser, contextSubscription]);
 
   // Public community subscriptions
   useEffect(() => {
@@ -114,6 +132,7 @@ export default function App() {
 
   // Authenticated user seed + personal real-time subscriptions
   useEffect(() => {
+    if (isProductionRelease) return;
     if (!authReady || !user) {
       setOwnedSkillIds(["ps-1"]);
       setUpvotedVibeIds([]);
@@ -156,6 +175,10 @@ export default function App() {
   }, [authReady, user]);
 
   const requireSignedInUser = async (actionLabel: string) => {
+    if (isProductionRelease) {
+      setNotice("This feature is a demo. Only JengaContext saves to your account in this release.");
+      return null;
+    }
     if (user) return user;
     if (!syncAvailable) {
       setNotice("This preview uses local examples. Firebase sync is not configured.");
@@ -212,9 +235,9 @@ export default function App() {
     const target = contextBlocks.find((b) => b.id === id);
     if (!target) return;
     const updated = { ...target, enabled: !target.enabled };
-    setContextBlocks((prev) => prev.map((b) => (b.id === id ? updated : b)));
-    if (user) {
-      await saveContextBlock(user.uid, updated, false);
+    if (!isProductionRelease || !contextUser) setContextBlocks((prev) => prev.map((b) => (b.id === id ? updated : b)));
+    if (contextUser) {
+      await saveContextBlock(contextUser.uid, updated, false);
     }
   };
 
@@ -225,29 +248,26 @@ export default function App() {
     const [item] = copy.splice(index, 1);
     copy.splice(targetIdx, 0, item);
     const reordered = copy.map((b, i) => ({ ...b, order: i }));
-    setContextBlocks(reordered);
-    if (user) {
-      await Promise.all(
-        reordered.map((b) => saveContextBlock(user.uid, b, false))
-      );
-    }
+    if (!isProductionRelease || !contextUser) setContextBlocks(reordered);
+    if (contextUser) await saveContextOrder(contextUser.uid, reordered);
   };
 
   const handleDeleteContextBlock = async (id: string) => {
-    setContextBlocks((prev) => prev.filter((b) => b.id !== id));
-    if (user) {
-      await removeContextBlock(user.uid, id);
+    if (!isProductionRelease || !contextUser) setContextBlocks((prev) => prev.filter((b) => b.id !== id));
+    if (contextUser) {
+      await removeContextBlock(contextUser.uid, id);
     }
   };
 
   const handleAddContextBlock = async (block: Omit<ContextBlock, "id">) => {
     const newBlock: ContextBlock = {
       ...block,
-      id: `cb-${Date.now()}`,
+      id: `cb-${crypto.randomUUID()}`,
     };
-    setContextBlocks((prev) => [...prev, newBlock]);
-    if (user) {
-      await saveContextBlock(user.uid, newBlock, true);
+    if (contextUser) {
+      await saveContextBlock(contextUser.uid, newBlock, true);
+    } else {
+      setContextBlocks((prev) => [...prev, newBlock]);
     }
   };
 
@@ -384,13 +404,21 @@ export default function App() {
       case "vizprompts":
         return <VizPromptsStudio />;
       case "jengacontext":
+        if (isProductionRelease && contextUser && (contextFailed || !contextLoaded)) {
+          return <div role="status">
+            {contextFailed ? <>
+              Could not load private context blocks. No changes were made.
+              {" "}<button className="underline" onClick={() => setContextSubscription((n) => n + 1)}>Retry sync</button>
+            </> : "Loading private context blocks…"}
+          </div>;
+        }
         return (
           <JengaContext
             blocks={contextBlocks}
-            onToggleBlock={(id) => void handleToggleContextBlock(id)}
-            onMoveBlock={(idx, dir) => void handleMoveContextBlock(idx, dir)}
-            onDeleteBlock={(id) => void handleDeleteContextBlock(id)}
-            onAddBlock={(b) => void handleAddContextBlock(b)}
+            onToggleBlock={handleToggleContextBlock}
+            onMoveBlock={handleMoveContextBlock}
+            onDeleteBlock={handleDeleteContextBlock}
+            onAddBlock={handleAddContextBlock}
           />
         );
       case "jengaui":
@@ -455,11 +483,18 @@ export default function App() {
       ownedSkillsCount={ownedSkillsCount}
       ledgerTotalKes={ledgerTotalKes}
     >
+      {isProductionRelease && (
+        <p className="mb-4 rounded border px-3 py-2 text-sm">
+          Public beta. Sign in to save private JengaContext blocks with Google Firebase.
+          {" "}Other workspaces use local examples or demos. Hosted AI, community publishing and real payments are off.
+          {" "}<a href="/privacy.html" className="underline">Privacy</a>
+        </p>
+      )}
       {notice && (
         <div className="mb-6 p-3.5 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[6px] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
           <span>{notice}</span>
           <div className="flex items-center gap-3">
-            {!user && syncAvailable && <button
+            {!signedInUser && syncAvailable && <button
               onClick={() => void signInWithGoogle()}
               className="px-3 py-1.5 bg-[#0A0A0A] text-[#FFD100] rounded-[4px] uppercase font-semibold"
             >

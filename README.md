@@ -10,6 +10,7 @@
 |---|---|
 | [`DESIGN.md`](./DESIGN.md) | Jengo AI Design Language v1.0 tokens, typography, hazard stripe, component anatomy, and voice rules |
 | [`docs/SYSTEM_DESIGN.md`](./docs/SYSTEM_DESIGN.md) | Full-stack Express + Vite architecture, cross-suite state flow, Gemini API gateway, and security boundaries |
+| [`docs/PRODUCTION.md`](./docs/PRODUCTION.md) | First Firebase-backed production release and isolation checks |
 | [`docs/VERCEL_PREVIEW.md`](./docs/VERCEL_PREVIEW.md) | Protected Vercel deployment and isolated Firebase setup |
 | [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) | Request/response contracts and error codes for `/api/health` and `/api/ai/*` endpoints |
 

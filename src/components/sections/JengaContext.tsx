@@ -5,10 +5,10 @@ import { compileContextPacket, CONTEXT_BLOCK_LIMIT, CONTEXT_FORMATS, CONTEXT_TIT
 
 interface JengaContextProps {
   blocks: ContextBlock[];
-  onToggleBlock: (id: string) => void;
-  onMoveBlock: (index: number, dir: -1 | 1) => void;
-  onDeleteBlock: (id: string) => void;
-  onAddBlock: (block: Omit<ContextBlock, "id">) => void;
+  onToggleBlock: (id: string) => Promise<void>;
+  onMoveBlock: (index: number, dir: -1 | 1) => Promise<void>;
+  onDeleteBlock: (id: string) => Promise<void>;
+  onAddBlock: (block: Omit<ContextBlock, "id">) => Promise<void>;
 }
 
 export function JengaContext({
@@ -23,6 +23,20 @@ export function JengaContext({
   const [newKind, setNewKind] = useState<ContextBlock["kind"]>("Domain Docs");
   const [newContent, setNewContent] = useState("");
   const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function runChange(action: () => Promise<void>) {
+    setSaving(true);
+    setStatus("");
+    try {
+      await action();
+      setStatus("Change applied.");
+    } catch {
+      setStatus("Could not save this change. Check your connection and retry.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   const output = useMemo(() => {
     try {
@@ -44,17 +58,19 @@ export function JengaContext({
 
   const handleAddBlock = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newContent.trim()) return;
-    onAddBlock({
-      title: newTitle.trim(),
-      kind: newKind,
-      weight: "High",
-      enabled: true,
-      content: newContent.trim(),
-      order: blocks.length,
+    if (saving || blocks.length >= 100 || !newTitle.trim() || !newContent.trim()) return;
+    void runChange(async () => {
+      await onAddBlock({
+        title: newTitle.trim(),
+        kind: newKind,
+        weight: "High",
+        enabled: true,
+        content: newContent.trim(),
+        order: blocks.length,
+      });
+      setNewTitle("");
+      setNewContent("");
     });
-    setNewTitle("");
-    setNewContent("");
   };
 
   return (
@@ -100,7 +116,8 @@ export function JengaContext({
                     <input
                       type="checkbox"
                       checked={block.enabled}
-                      onChange={() => onToggleBlock(block.id)}
+                      disabled={saving}
+                      onChange={() => void runChange(() => onToggleBlock(block.id))}
                       className="w-4 h-4 accent-[#0A0A0A]"
                     />
                     <span className="font-display font-bold text-base truncate">
@@ -109,23 +126,24 @@ export function JengaContext({
                   </label>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
-                      onClick={() => onMoveBlock(idx, -1)}
+                      onClick={() => void runChange(() => onMoveBlock(idx, -1))}
                       aria-label={`Move ${block.title} up`}
-                      disabled={idx === 0}
+                      disabled={saving || idx === 0}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => onMoveBlock(idx, 1)}
+                      onClick={() => void runChange(() => onMoveBlock(idx, 1))}
                       aria-label={`Move ${block.title} down`}
-                      disabled={idx === blocks.length - 1}
+                      disabled={saving || idx === blocks.length - 1}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => onDeleteBlock(block.id)}
+                      disabled={saving}
+                      onClick={() => void runChange(() => onDeleteBlock(block.id))}
                       aria-label={`Delete ${block.title}`}
                       className="p-1 border border-[#DCDACF] rounded hover:border-[#0A0A0A]"
                     >
@@ -157,12 +175,14 @@ export function JengaContext({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 aria-label="Block title"
+                  disabled={saving}
                 maxLength={CONTEXT_TITLE_LIMIT}
                 required
                 placeholder="Block title"
                 className="sm:col-span-2 px-3 py-2 text-sm bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
               />
               <select
+                disabled={saving}
                 aria-label="Block type"
                 value={newKind}
                 onChange={(e) =>
@@ -180,6 +200,7 @@ export function JengaContext({
               rows={2}
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
+              disabled={saving}
               aria-label="Block content"
               maxLength={CONTEXT_BLOCK_LIMIT}
               required
@@ -188,6 +209,7 @@ export function JengaContext({
             />
             <button
               type="submit"
+              disabled={saving || blocks.length >= 100}
               className="px-4 py-2 bg-[#FAF9F5] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-xs font-mono uppercase tracking-[0.08em] font-semibold inline-flex items-center gap-1.5 hover:bg-[#FFF6C9]"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -228,6 +250,7 @@ export function JengaContext({
                 </button>
               </div>
             ) : <p role="status" className="text-sm">{output.error}</p>}
+            {blocks.length >= 100 && <p className="text-sm">Up to 100 blocks are shown. Remove one before adding another.</p>}
             {status && <p role="status" className="text-sm">{status}</p>}
           </div>
           {output.result && (

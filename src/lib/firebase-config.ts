@@ -5,8 +5,10 @@ export function resolveFirebaseOptions(env: Record<string, string | undefined>):
   const authDomain = env.VITE_FIREBASE_AUTH_DOMAIN?.trim();
   const apiKey = env.VITE_FIREBASE_API_KEY?.trim();
   const appId = env.VITE_FIREBASE_APP_ID?.trim();
-  // Do not ever attach this preview to either catalog project or the AI Studio applet.
-  if (!projectId || !/^jengaforge-v2-[a-z0-9-]+$/.test(projectId)
+  const release = env.VITE_FIREBASE_RELEASE;
+  const expected = release === "production" ? "jengaforge-v2-production" : "jengaforge-v2-preview";
+  if ((release && release !== "production" && release !== "preview")
+      || projectId !== expected
       || authDomain !== `${projectId}.firebaseapp.com`
       || !apiKey || !appId) return null;
   return { projectId, authDomain, apiKey, appId };

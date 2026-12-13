@@ -403,11 +403,13 @@ export function subscribeSafariProgress(
 
 export function subscribeContextBlocks(
   uid: string,
-  onData: (blocks: ContextBlock[]) => void
+  onData: (blocks: ContextBlock[]) => void,
+  onError?: () => void
 ) {
   const q = query(
     collection(getDatabase(), "users", uid, "context_blocks"),
-    where("uid", "==", uid)
+    where("uid", "==", uid),
+    ...(onError ? [limit(100)] : [])
   );
   return onSnapshot(
     q,
@@ -429,11 +431,8 @@ export function subscribeContextBlocks(
       onData(rows);
     },
     (err) => {
-      handleFirestoreError(
-        err,
-        OperationType.LIST,
-        `users/${uid}/context_blocks`
-      );
+      if (onError) onError();
+      else handleFirestoreError(err, OperationType.LIST, `users/${uid}/context_blocks`);
     }
   );
 }
@@ -847,6 +846,18 @@ export async function saveContextBlock(
       `users/${uid}/context_blocks/${block.id}`
     );
   }
+}
+
+export async function saveContextOrder(uid: string, blocks: ContextBlock[]): Promise<void> {
+  const db = getDatabase();
+  const batch = writeBatch(db);
+  for (const block of blocks) {
+    batch.update(doc(db, "users", uid, "context_blocks", block.id), {
+      order: block.order,
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
 }
 
 export async function removeContextBlock(

@@ -29,3 +29,16 @@ test("Firebase initializes only with explicit, matching dedicated-project config
   assert.equal(resolveFirebaseOptions({ ...env, VITE_FIREBASE_AUTH_DOMAIN: "jengaforge.firebaseapp.com" }), null);
   assert.equal(resolveFirebaseOptions(env)?.projectId, env.VITE_FIREBASE_PROJECT_ID);
 });
+
+test("the production release cannot accidentally use the preview Firebase project", () => {
+  const env = {
+    VITE_FIREBASE_RELEASE: "production",
+    VITE_FIREBASE_PROJECT_ID: "jengaforge-v2-production",
+    VITE_FIREBASE_AUTH_DOMAIN: "jengaforge-v2-production.firebaseapp.com",
+    VITE_FIREBASE_API_KEY: "fixture-not-a-key",
+    VITE_FIREBASE_APP_ID: "1:123456:web:00112233",
+  };
+  assert.equal(resolveFirebaseOptions(env)?.projectId, "jengaforge-v2-production");
+  assert.equal(resolveFirebaseOptions({...env, VITE_FIREBASE_RELEASE: undefined}), null);
+  assert.equal(resolveFirebaseOptions({...env, VITE_FIREBASE_PROJECT_ID: "jengaforge-v2-preview", VITE_FIREBASE_AUTH_DOMAIN: "jengaforge-v2-preview.firebaseapp.com"}), null);
+});

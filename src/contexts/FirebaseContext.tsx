@@ -15,6 +15,7 @@ import {
   auth,
   getDatabase,
   googleProvider,
+  isProductionRelease,
   handleFirestoreError,
   OperationType,
 } from "../lib/firebase";
@@ -34,10 +35,15 @@ const FirebaseContext = createContext<FirebaseContextValue | undefined>(
   undefined
 );
 
-function isPreviewUser(user: User) {
-  return user.emailVerified && user.email === "aicreatorske@gmail.com"
+function canUseCloudSync(user: User) {
+  return user.emailVerified
+    && (isProductionRelease || user.email === "aicreatorske@gmail.com")
     && user.providerData.some((provider) => provider.providerId === "google.com");
 }
+
+const accountError = isProductionRelease
+  ? "Use a verified Google account to sync."
+  : "This Google account does not have preview access.";
 
 async function syncUserDocuments(user: User) {
   if (!user.emailVerified) return;
@@ -93,15 +99,15 @@ export function FirebaseProvider({
   useEffect(() => {
     if (!auth) return;
     const unsub = onAuthStateChanged(auth, (nextUser) => {
-      if (nextUser && !isPreviewUser(nextUser)) {
+      if (nextUser && !canUseCloudSync(nextUser)) {
         setUser(null);
         setAuthReady(true);
-        setAuthError("This Google account does not have preview access.");
+        setAuthError(accountError);
         return;
       }
       setUser(nextUser);
       setAuthReady(true);
-      if (nextUser) {
+      if (nextUser && !isProductionRelease) {
         void syncUserDocuments(nextUser).catch((err) => {
           console.error("User profile sync warning:", err instanceof Error ? err.message : "Unknown error");
         });
@@ -116,9 +122,9 @@ export function FirebaseProvider({
     setAuthError(null);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      if (!isPreviewUser(cred.user)) {
+      if (!canUseCloudSync(cred.user)) {
         await signOut(auth);
-        setAuthError("This Google account does not have preview access.");
+        setAuthError(accountError);
         return null;
       }
       return cred.user;
