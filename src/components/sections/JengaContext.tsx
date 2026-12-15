@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, Download, Plus, Trash2 } from "lucide-react";
 import { ContextBlock } from "../../types/jenga";
+import { CLOUD_CONTEXT_CONTENT_LIMIT } from "../../lib/contextBlockWrites";
 import { compileContextPacket, CONTEXT_BLOCK_LIMIT, CONTEXT_FORMATS, CONTEXT_TITLE_LIMIT, downloadContextPacket, type ContextFormat } from "../../lib/contextPacket";
 
 interface JengaContextProps {
   blocks: ContextBlock[];
+  cloudSaved: boolean;
   onToggleBlock: (id: string) => Promise<void>;
   onMoveBlock: (index: number, dir: -1 | 1) => Promise<void>;
   onDeleteBlock: (id: string) => Promise<void>;
@@ -13,6 +15,7 @@ interface JengaContextProps {
 
 export function JengaContext({
   blocks,
+  cloudSaved,
   onToggleBlock,
   onMoveBlock,
   onDeleteBlock,
@@ -24,6 +27,8 @@ export function JengaContext({
   const [newContent, setNewContent] = useState("");
   const [status, setStatus] = useState("");
   const [saving, setSaving] = useState(false);
+  const contentLimit = cloudSaved ? CLOUD_CONTEXT_CONTENT_LIMIT : CONTEXT_BLOCK_LIMIT;
+  const contentTooLong = newContent.length > contentLimit;
 
   async function runChange(action: () => Promise<void>) {
     setSaving(true);
@@ -58,14 +63,14 @@ export function JengaContext({
 
   const handleAddBlock = (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving || blocks.length >= 100 || !newTitle.trim() || !newContent.trim()) return;
+    if (saving || blocks.length >= 100 || !newTitle.trim() || !newContent.trim() || contentTooLong) return;
     void runChange(async () => {
       await onAddBlock({
         title: newTitle.trim(),
         kind: newKind,
         weight: "High",
         enabled: true,
-        content: newContent.trim(),
+        content: newContent,
         order: blocks.length,
       });
       setNewTitle("");
@@ -202,14 +207,19 @@ export function JengaContext({
               onChange={(e) => setNewContent(e.target.value)}
               disabled={saving}
               aria-label="Block content"
-              maxLength={CONTEXT_BLOCK_LIMIT}
+              aria-describedby="context-content-limit"
+              aria-invalid={contentTooLong || undefined}
               required
               placeholder="Paste rule, schema, or domain fact..."
               className="w-full px-3 py-2 text-sm font-mono bg-[#FAF9F5] border-2 border-[#0A0A0A] rounded-[6px]"
             />
+            <p id="context-content-limit" className="text-xs text-[#6B6A63]">
+              {newContent.length.toLocaleString("en-KE")} / {contentLimit.toLocaleString("en-KE")} characters.
+              {contentTooLong && " Shorten or split this block before saving. Your draft has not been changed."}
+            </p>
             <button
               type="submit"
-              disabled={saving || blocks.length >= 100}
+              disabled={saving || blocks.length >= 100 || contentTooLong}
               className="px-4 py-2 bg-[#FAF9F5] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-xs font-mono uppercase tracking-[0.08em] font-semibold inline-flex items-center gap-1.5 hover:bg-[#FFF6C9]"
             >
               <Plus className="w-3.5 h-3.5" />

@@ -52,6 +52,7 @@ import {
   recordKahawaSimulation,
   removeContextBlock,
   saveContextBlock,
+  setContextBlockEnabled,
   saveContextOrder,
   seedPersonalWorkspaceIfEmpty,
   setSafariLessonCompleted,
@@ -237,7 +238,7 @@ export default function App() {
     const updated = { ...target, enabled: !target.enabled };
     if (!isProductionRelease || !contextUser) setContextBlocks((prev) => prev.map((b) => (b.id === id ? updated : b)));
     if (contextUser) {
-      await saveContextBlock(contextUser.uid, updated, false);
+      await setContextBlockEnabled(contextUser.uid, id, updated.enabled);
     }
   };
 
@@ -265,7 +266,7 @@ export default function App() {
       id: `cb-${crypto.randomUUID()}`,
     };
     if (contextUser) {
-      await saveContextBlock(contextUser.uid, newBlock, true);
+      await saveContextBlock(contextUser.uid, newBlock);
     } else {
       setContextBlocks((prev) => [...prev, newBlock]);
     }
@@ -415,6 +416,7 @@ export default function App() {
         return (
           <JengaContext
             blocks={contextBlocks}
+            cloudSaved={Boolean(contextUser)}
             onToggleBlock={handleToggleContextBlock}
             onMoveBlock={handleMoveContextBlock}
             onDeleteBlock={handleDeleteContextBlock}
