@@ -15,6 +15,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { User } from "firebase/auth";
+import { createCloudContextBlock, setCloudContextBlockEnabled } from "./contextBlockWrites";
 import { getDatabase, handleFirestoreError, OperationType } from "./firebase";
 import {
   INITIAL_BOOKS,
@@ -809,43 +810,12 @@ export async function setSafariLessonCompleted(
   }
 }
 
-export async function saveContextBlock(
-  uid: string,
-  block: ContextBlock,
-  isNew: boolean
-): Promise<void> {
-  const ref = doc(getDatabase(), "users", uid, "context_blocks", block.id);
-  try {
-    if (isNew) {
-      await setDoc(ref, {
-        uid,
-        title: block.title.slice(0, 120),
-        kind: block.kind,
-        weight: block.weight,
-        enabled: block.enabled,
-        content: block.content.slice(0, 4000),
-        order: block.order ?? 0,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      await updateDoc(ref, {
-        title: block.title.slice(0, 120),
-        kind: block.kind,
-        weight: block.weight,
-        enabled: block.enabled,
-        content: block.content.slice(0, 4000),
-        order: block.order ?? 0,
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(
-      err,
-      isNew ? OperationType.CREATE : OperationType.UPDATE,
-      `users/${uid}/context_blocks/${block.id}`
-    );
-  }
+export async function saveContextBlock(uid: string, block: ContextBlock): Promise<void> {
+  await createCloudContextBlock(getDatabase(), uid, block);
+}
+
+export async function setContextBlockEnabled(uid: string, id: string, enabled: boolean): Promise<void> {
+  await setCloudContextBlockEnabled(getDatabase(), uid, id, enabled);
 }
 
 export async function saveContextOrder(uid: string, blocks: ContextBlock[]): Promise<void> {

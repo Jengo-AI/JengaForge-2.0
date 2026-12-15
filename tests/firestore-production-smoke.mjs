@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { initializeApp } from 'firebase/app';
 import { connectFirestoreEmulator, getFirestore, doc, setDoc, getDoc, deleteDoc, updateDoc, serverTimestamp, terminate, collection, getDocs, query, limit } from 'firebase/firestore';
 
+import { createCloudContextBlock, setCloudContextBlockEnabled } from '../src/lib/contextBlockWrites.ts';
+
 if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080') throw new Error('Local emulator only');
 const appId = 'demo-jengaforge-production';
 function fixture(name, verified, provider) {
@@ -22,11 +24,23 @@ const list = (db, user) => query(collection(db, 'users', user, 'context_blocks')
 const value = (uid) => ({ uid, title: 'Synthetic fixture', kind: 'Domain Docs', weight: 'High', enabled: true, content: 'No private data', order: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
 const denied = { code: 'permission-denied' };
 try {
-  await setDoc(ref(a, 'alice'), value('alice'));
+  const content = 'x'.repeat(3999) + '!';
+  const input = { id, title: 'Synthetic fixture', kind: 'Domain Docs', weight: 'High', enabled: true, content, order: 0 };
+  await assert.rejects(
+    createCloudContextBlock(a, 'alice', { ...input, content: content + 'x' }),
+    /4,000/,
+  );
+  assert.equal((await getDoc(ref(a, 'alice'))).exists(), false);
+  await createCloudContextBlock(a, 'alice', input);
+  assert.equal((await getDoc(ref(a, 'alice'))).data()?.content, content);
   assert.equal((await getDoc(ref(a, 'alice'))).exists(), true);
   assert.equal((await getDocs(list(a, 'alice'))).size, 1);
-  await updateDoc(ref(a, 'alice'), { enabled: false, updatedAt: serverTimestamp() });
-  assert.equal((await getDoc(ref(a, 'alice'))).data()?.enabled, false);
+  await updateDoc(ref(a, 'alice'), { order: 17, updatedAt: serverTimestamp() });
+  await setCloudContextBlockEnabled(a, 'alice', id, false);
+  const toggled = (await getDoc(ref(a, 'alice'))).data();
+  assert.equal(toggled?.enabled, false);
+  assert.equal(toggled?.order, 17);
+  assert.equal(toggled?.content, content);
   assert.equal((await getDocs(list(b, 'bob'))).size, 0);
   await assert.rejects(getDoc(ref(b, 'alice')), denied);
   await assert.rejects(getDocs(list(b, 'alice')), denied);
