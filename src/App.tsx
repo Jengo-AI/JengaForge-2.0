@@ -71,8 +71,14 @@ import {
   updateFunnelStageDoc,
 } from "./lib/jengaStore";
 
+function initialTool(): ToolId {
+  // Public guide links select only a known workspace. No user data in URLs.
+  const target = window.location.hash.slice(1);
+  return target === "jengacontext" || target === "thumbnailsafi" || target === "workflowstacks" ? target : "overview";
+}
+
 export default function App() {
-  const [activeTool, setActiveTool] = useState<ToolId>("overview");
+  const [activeTool, setActiveTool] = useState<ToolId>(initialTool);
   const [stackTitle, setStackTitle] = useState("");
   const [stackSteps, setStackSteps] = useState<ToolId[]>([]);
   const { user: signedInUser, authReady, syncAvailable, signInWithGoogle } = useFirebaseAuth();
@@ -508,6 +514,14 @@ export default function App() {
           </div>
         </div>
       )}
+      {activeTool === "overview" && <nav aria-label="Public creator guides" className="mb-4 rounded border px-3 py-2 text-sm">
+        <span className="font-semibold">Creator guides:</span>{" "}
+        <ul className="flex flex-wrap gap-3">
+          <li><a className="underline" href="/guides/context-engineering-kenya.html">Context engineering</a></li>
+          <li><a className="underline" href="/guides/youtube-thumbnail-kenya.html">YouTube thumbnail design</a></li>
+          <li><a className="underline" href="/guides/creator-workflow-stacks-kenya.html">AI workflow planning</a></li>
+        </ul>
+      </nav>}
       <BrowserOfflineNotice />
       <RetryableSection key={activeTool} label="This workspace">{renderSection()}</RetryableSection>
     </ShellLayout>
