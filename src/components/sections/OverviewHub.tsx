@@ -56,12 +56,12 @@ export function OverviewHub({
               Bunifu Suite · Construction-Grade AI Infrastructure
             </div>
             <h1 className="font-display text-4xl sm:text-5xl font-bold tracking-[-0.02em] leading-[1.06] text-[#0A0A0A] text-balance">
-              Build, ship, and get paid from one AI workbench.
+              Plan, build and prepare creator work in one toolbox.
             </h1>
             <p className="text-[15px] leading-relaxed text-[#6B6A63] max-w-2xl">
-              JengaForge unites {JENGA_TOOLS.length} purpose-built workspaces: prompt &amp; context
-              engineering, visual remixing, UI synthesis, autonomous execution,
-              Kenyan builder networks, analytics, and creator payouts.
+              Explore {JENGA_TOOLS.length} workspaces for AI creation and product building, including context packets,
+              thumbnail and metadata drafting, and workflow planning. The public beta uses local examples
+              for community, analytics and payments.
             </p>
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
