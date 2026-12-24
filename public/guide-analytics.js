@@ -7,12 +7,17 @@
     "/guides/creator-workflow-stacks-kenya.html",
   ]);
   const productionOrigin = "https://jengaforge-v2-production.web.app";
-  if (location.origin !== productionOrigin || !publicGuides.has(location.pathname) ||
-      location.search || location.hash || !/^[A-Za-z0-9]{5,30}$/.test(id ?? "")) return;
+  function safeLocation() {
+    return location.origin === productionOrigin && publicGuides.has(location.pathname) &&
+      !location.search && !location.hash;
+  }
   // Referrers can contain private information. Accept only an empty referrer or
   // our exact known public pages (without user parameters).
-  if (document.referrer && document.referrer !== productionOrigin + "/" &&
-      ![...publicGuides].some((path) => document.referrer === productionOrigin + path)) return;
+  function safeReferrer() {
+    return !document.referrer || document.referrer === productionOrigin + "/" ||
+      [...publicGuides].some((path) => document.referrer === productionOrigin + path);
+  }
+  if (!safeLocation() || !safeReferrer() || !/^[A-Za-z0-9]{5,30}$/.test(id ?? "")) return;
   const panel = document.getElementById("analytics-choice");
   const allow = document.getElementById("analytics-allow");
   const decline = document.getElementById("analytics-decline");
@@ -47,6 +52,7 @@
     } catch { return false; }
   }
   function activate() {
+    if (!safeLocation() || !safeReferrer()) { stop(); return; }
     if (enabled) return;
     if (!channel || !checkStorage()) {
       status.textContent = "Analytics remain off because privacy controls are unavailable.";
@@ -75,12 +81,25 @@
   });
   function checkWithdrawal() {
     if (!enabled) return;
+    if (!safeLocation() || !safeReferrer()) { stop(); return; }
     try {
       if (localStorage.getItem(key) !== lastWithdrawal) stop();
     } catch { stop(); }
   }
   window.addEventListener("focus", checkWithdrawal);
-  window.addEventListener("pageshow", checkWithdrawal);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) stop();
+    else checkWithdrawal();
+  });
+  window.addEventListener("pagehide", (event) => {
+    // Revoke before the browser freezes a cached page rather than retaining
+    // a grant that could survive restoration.
+    if (event.persisted && enabled) {
+      try { consent("denied"); } catch { /* pageshow will reload */ }
+    }
+  });
+  window.addEventListener("hashchange", checkWithdrawal);
+  window.addEventListener("popstate", checkWithdrawal);
   document.addEventListener("visibilitychange", checkWithdrawal);
   allow.addEventListener("click", activate);
   decline.addEventListener("click", () => {

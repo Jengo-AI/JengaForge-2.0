@@ -71,7 +71,8 @@ Do not enable if the guides target children.
 5. Open two guides in separate tabs, opt in on both, then withdraw from one.
    Verify the denied signal and reload stop SDK loading in both. No grant is persisted;
    reload requires a fresh opt-in. If shared storage or BroadcastChannel is unavailable,
-   opting in must leave analytics off. Check the root/toolbox, privacy page, query parameters,
+   opting in must leave analytics off. Test query/hash changes and restoring a
+   browser-cached (back/forward) page; active analytics must revoke and reload. Check the root/toolbox, privacy page, query parameters,
    hash fragments and preview builds have no analytics instrumentation.
 6. Capture the exact deployed version and test evidence. If anything fails,
    disable the consent-ready flag and rebuild. Do not use fabricated data.

@@ -108,3 +108,35 @@ test("fail-closed and cross-tab guide withdrawals never persist a grant", () => 
  assert.equal(third.reloads(), 1);
  assert.equal(simulate(path).inserted.length, 0);
 });
+
+test("URL changes and restored cached pages require a fresh safe opt-in", () => {
+ const path = guidePages[0].path;
+ for (const change of [
+  (guide: ReturnType<typeof simulate>) => { guide.sandbox.location.hash="#private"; },
+  (guide: ReturnType<typeof simulate>) => { guide.sandbox.location.search="?private=1"; },
+  (guide: ReturnType<typeof simulate>) => { guide.sandbox.location.pathname="/"; },
+  (guide: ReturnType<typeof simulate>) => { guide.sandbox.document.referrer="https://other.example/private"; },
+ ]) {
+  const before = simulate(path);
+  change(before);
+  before.handlers["analytics-allow"]();
+  assert.equal(before.inserted.length, 0);
+  const after = simulate(path);
+  after.handlers["analytics-allow"]();
+  change(after);
+  after.events.popstate({});
+  assert.equal(after.sandbox.clarity.q[1][1].analytics_Storage, "denied");
+  assert.equal(after.reloads(), 1);
+ }
+ const hash = simulate(path);
+ hash.handlers["analytics-allow"]();
+ hash.sandbox.location.hash = "#private";
+ hash.events.hashchange({});
+ assert.equal(hash.reloads(), 1);
+ const cached = simulate(path);
+ cached.handlers["analytics-allow"]();
+ cached.events.pagehide({persisted:true});
+ assert.equal(cached.sandbox.clarity.q[1][1].analytics_Storage, "denied");
+ cached.events.pageshow({persisted:true});
+ assert.equal(cached.reloads(), 1);
+});
