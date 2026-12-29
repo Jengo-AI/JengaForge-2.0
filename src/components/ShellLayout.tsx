@@ -113,7 +113,7 @@ export function ShellLayout({
       <div className="p-4 border-t border-[#DCDACF] bg-[#FAF9F5] space-y-3">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs font-mono text-[#6B6A63] tabular-nums">
-            <span>Skills Owned</span>
+            <span>Demo skills</span>
             <span className="text-[#0A0A0A] font-medium">{ownedSkillsCount}</span>
           </div>
           <div className="flex items-center justify-between text-xs font-mono text-[#6B6A63] tabular-nums">
@@ -239,7 +239,7 @@ export function ShellLayout({
               onClick={() => onSelectTool("kahawapay")}
               className="hover:text-[#0A0A0A] transition-colors whitespace-nowrap shrink-0"
             >
-              Payouts
+              Demo pay
             </button>
           </nav>
 

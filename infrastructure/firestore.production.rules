@@ -26,6 +26,29 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function validWaitlistId(signupId) {
+      return signupId.matches('^[a-z0-9_]{6,180}$');
+    }
+
+    function validWaitlist(data) {
+      return data.keys().hasAll(['email', 'consent', 'consentVersion', 'source', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'consent', 'consentVersion', 'source', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && data.email == data.email.lower()
+        && (!('name' in data) || (data.name is string && data.name.size() >= 1 && data.name.size() <= 80))
+        && data.consent == true
+        && data.consentVersion == 'beta-waitlist-v1'
+        && data.source in ['overview', 'onboarding']
+        && data.createdAt == request.time;
+    }
+
+    match /waitlist_signups/{signupId} {
+      allow create: if validWaitlistId(signupId) && validWaitlist(request.resource.data)
+        && signupId == request.resource.data.email.lower().replace('@', '_at_').replace('[.]', '_dot_');
+      allow get, list, update, delete: if false;
+    }
+
     match /users/{userId}/context_blocks/{blockId} {
       allow get: if isOwner(userId) && validBlockId(blockId);
       allow list: if isOwner(userId) && request.query.limit <= 100;

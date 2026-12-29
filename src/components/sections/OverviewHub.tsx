@@ -3,6 +3,7 @@ import { ArrowRight, Search } from "lucide-react";
 import { CreatorStage, ToolId } from "../../types/jenga";
 import { JENGA_TOOLS } from "../../data/seedData";
 import { CraneMark, ToolMotifIcon } from "../JengoIcons";
+import { WaitlistForm } from "../WaitlistForm";
 
 interface OverviewHubProps {
   onSelectTool: (id: ToolId) => void;
@@ -10,6 +11,7 @@ interface OverviewHubProps {
   vibeCount: number;
   bookCount: number;
   ledgerTotalKes: number;
+  showWaitlist?: boolean;
 }
 
 export function OverviewHub({
@@ -18,6 +20,7 @@ export function OverviewHub({
   vibeCount,
   bookCount,
   ledgerTotalKes,
+  showWaitlist = false,
 }: OverviewHubProps) {
   const [stageFilter, setStageFilter] = useState<"All" | CreatorStage>("All");
   const [query, setQuery] = useState("");
@@ -72,10 +75,10 @@ export function OverviewHub({
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={() => onSelectTool("promptsoko")}
+                onClick={() => onSelectTool("jengacontext")}
                 className="px-5 py-2.5 bg-transparent text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FFF6C9] transition-colors whitespace-nowrap"
               >
-                Browse PromptSoko
+                Open JengaContext
               </button>
             </div>
           </div>
@@ -96,7 +99,7 @@ export function OverviewHub({
               </div>
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#DCDACF]">
-                  Owned Skills
+                  Demo skills
                 </div>
                 <div className="font-display text-2xl font-bold mt-0.5">
                   {ownedSkillsCount}
@@ -122,6 +125,8 @@ export function OverviewHub({
           </div>
         </div>
       </section>
+
+      {showWaitlist && <WaitlistForm source="overview" />}
 
       {/* Filter & Search Toolbar */}
       <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DCDACF] pb-5">

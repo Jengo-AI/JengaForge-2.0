@@ -2,6 +2,7 @@ import { rehearsePayment, type PaymentScenario } from "../../lib/suiteGrowthTool
 import React, { useState } from "react";
 import { Coffee, CreditCard, Plus, Smartphone, X } from "lucide-react";
 import { LedgerEntry, PaymentLink } from "../../types/jenga";
+import { DemoPaymentNotice } from "../DemoPaymentNotice";
 
 interface KahawaPayProps {
   links: PaymentLink[];
@@ -24,6 +25,7 @@ export function KahawaPay({
   const [showCreate, setShowCreate] = useState(false);
   const [checkoutLink, setCheckoutLink] = useState<PaymentLink | null>(null);
   const [payMethod, setPayMethod] = useState<"M-Pesa" | "Card">("M-Pesa");
+  const [demoReceipt, setDemoReceipt] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
   const [type, setType] = useState<PaymentLink["type"]>("Tip / Kahawa");
@@ -51,6 +53,7 @@ export function KahawaPay({
     e.preventDefault();
     if (!checkoutLink) return;
     onRecordPayment(checkoutLink.id, payMethod);
+    setDemoReceipt(`Demo only: simulated ${payMethod} preview for ${checkoutLink.title}. No payment was collected.`);
     setCheckoutLink(null);
   };
 
@@ -78,9 +81,12 @@ export function KahawaPay({
         </button>
       </div>
 
+      <DemoPaymentNotice action="KahawaPay checkout is a preview." />
+      {demoReceipt && <p role="status" className="text-sm border-2 border-[#0A0A0A] rounded-[6px] px-3 py-2">{demoReceipt}</p>}
+
       <section className="border-2 border-[#DCDACF] rounded-[8px] p-5 space-y-3" aria-label="Payment failure rehearsal">
         <h2 className="font-display font-bold">Sandbox failure rehearsal</h2>
-        <p className="text-sm text-[#6B6A63]">Synthetic examples only. No payment provider is contacted, and no ledger entry is created.</p>
+        <p className="text-sm text-[#6B6A63]">Synthetic examples only. This rehearsal does not contact a payment provider or add a ledger row.</p>
         <label className="block text-sm">
           Simulated response{" "}
           <select className="border rounded p-1 bg-transparent" value={scenario}
@@ -179,7 +185,7 @@ export function KahawaPay({
               type="submit"
               className="px-5 py-2 bg-[#0A0A0A] text-[#FFD100] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold"
             >
-              Activate Link
+              Save demo checkout
             </button>
           </div>
         </form>
@@ -194,7 +200,7 @@ export function KahawaPay({
           <div className="flex items-start justify-between">
             <div>
               <div className="font-mono text-xs uppercase tracking-[0.08em]">
-                Test Checkout Preview
+                Demo checkout preview · no charge
               </div>
               <h3 className="font-display text-xl font-bold mt-0.5">
                 {checkoutLink.title} · KES{" "}
@@ -241,7 +247,7 @@ export function KahawaPay({
               type="submit"
               className="py-2 px-4 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FAF9F5]"
             >
-              Simulate KES {checkoutLink.amountKes.toLocaleString()}
+              Simulate demo KES {checkoutLink.amountKes.toLocaleString()} · not a payment
             </button>
           </div>
         </form>

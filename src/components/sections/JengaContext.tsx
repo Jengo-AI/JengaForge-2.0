@@ -90,6 +90,9 @@ export function JengaContext({
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
             Build a reusable context packet from enabled blocks in the order shown. Compile, preview, and export locally without sending your blocks to an AI model.
+            {cloudSaved
+              ? " Signed-in blocks save to your private account."
+              : " Sign in with Google to save blocks across sessions. Guest edits stay in this browser visit."}
           </p>
         </div>
 
@@ -107,6 +110,15 @@ export function JengaContext({
         {/* Left: Stack Builder */}
         <div className="lg:col-span-6 space-y-4">
           <div className="space-y-3">
+            {blocks.length === 0 && (
+              <div role="status" className="border-2 border-[#DCDACF] rounded-[8px] p-5 space-y-1">
+                <p className="font-semibold">No context blocks yet.</p>
+                <p className="text-sm text-[#6B6A63]">
+                  Add a block to compile a packet.
+                  {cloudSaved ? " Saved blocks stay private to your account." : " Sign in if you want these blocks stored in the cloud."}
+                </p>
+              </div>
+            )}
             {blocks.map((block, idx) => (
               <div
                 key={block.id}

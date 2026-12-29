@@ -50,6 +50,17 @@ try {
   await assert.rejects(setDoc(ref(wrongProvider, 'wrong'), value('wrong')), denied);
   await assert.rejects(setDoc(ref(unverified, 'unverified'), value('unverified')), denied);
   await assert.rejects(setDoc(doc(a, 'vibe_projects', 'fixture'), { title: 'No publishing' }), denied);
+  await assert.rejects(getDoc(doc(b, 'users', 'alice', 'private', 'info')), denied);
+  await assert.rejects(getDocs(collection(b, 'users', 'alice', 'context_blocks')), denied);
+  const waitlistId = 'builder_at_example_dot_com';
+  const waitlistRef = (db) => doc(db, 'waitlist_signups', waitlistId);
+  const waitlistValue = { email: 'builder@example.com', name: 'Amina', consent: true, consentVersion: 'beta-waitlist-v1', source: 'overview', createdAt: serverTimestamp() };
+  await setDoc(waitlistRef(guest), waitlistValue);
+  await assert.rejects(getDoc(waitlistRef(guest)), denied);
+  await assert.rejects(getDoc(waitlistRef(a)), denied);
+  await assert.rejects(getDocs(collection(a, 'waitlist_signups')), denied);
+  await assert.rejects(setDoc(waitlistRef(guest), waitlistValue), denied);
+  await assert.rejects(setDoc(doc(guest, 'waitlist_signups', 'other_at_example_dot_com'), { ...waitlistValue, email: 'other@example.com', consent: false }), denied);
   await setDoc(ref(b, 'bob'), value('bob'));
   await deleteDoc(ref(b, 'bob'));
   await deleteDoc(ref(a, 'alice'));

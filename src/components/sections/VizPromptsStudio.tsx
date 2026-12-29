@@ -3,6 +3,7 @@ import { compileVisualPrompt, VISUAL_DNA_FIELDS, type VisualDNA, type VisualOutp
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Loader2, Upload, Wand2 } from "lucide-react";
+import { HostedAiNotice } from "../HostedAiNotice";
 import { VIZ_PRESET_ASSETS } from "../../data/seedData";
 
 interface RemixResult {
@@ -161,6 +162,8 @@ export function VizPromptsStudio() {
           deterministic remix prompt.
         </p>
       </div>
+
+      <HostedAiNotice />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-12 border-2 border-[#0A0A0A] rounded-[8px] bg-[#FAF9F5] p-5 space-y-4" aria-labelledby="visual-dna-title">

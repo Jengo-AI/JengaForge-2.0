@@ -3,6 +3,7 @@ import { aiFetch } from "../../lib/aiFetch";
 import React, { useMemo, useState } from "react";
 import { BarChart3, Loader2, Plus } from "lucide-react";
 import { ChannelMetric } from "../../types/jenga";
+import { HostedAiNotice } from "../HostedAiNotice";
 import { buildManualChannel, channelComparison, metricSource } from "../../lib/dataMamboComparison";
 
 interface DataMamboProps {
@@ -81,6 +82,8 @@ export function DataMambo({ channels, onAddChannel }: DataMamboProps) {
           Compare rows from the same reporting period; this view does not measure trends.
         </p>
       </div>
+
+      <HostedAiNotice />
 
       <p className="text-sm text-[#6B6A63]">
         {totals.sample

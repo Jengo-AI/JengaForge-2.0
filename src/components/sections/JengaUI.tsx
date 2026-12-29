@@ -1,6 +1,7 @@
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Check, Copy, Download, Loader2 } from "lucide-react";
+import { HostedAiNotice } from "../HostedAiNotice";
 
 import {
   compileDesignTokens, DESIGN_TOKEN_FIELDS, DESIGN_TOKEN_PRESETS, downloadDesignTokens, TOKEN_FORMATS,
@@ -181,6 +182,7 @@ export function JengaUI() {
       </div>
       <div hidden={workspace !== "tokens"}><DesignTokenEditor /></div>
       {workspace === "ai" && <>
+      <HostedAiNotice />
       <p className="text-sm text-[#6B6A63]">
         Requires hosted AI configuration. Generated code is shown for review and never executed here.
       </p>

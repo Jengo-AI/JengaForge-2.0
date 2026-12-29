@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import { CheckCircle2, Circle, Loader2, Send } from "lucide-react";
 import { SAFARI_LESSONS } from "../../data/seedData";
 import { SafariLesson } from "../../types/jenga";
+import { HostedAiNotice } from "../HostedAiNotice";
 
 interface SafariLearnProps {
   completedIds: string[];
@@ -73,7 +74,7 @@ export function SafariLearn({
           </h1>
           <p className="text-[15px] text-[#6B6A63] mt-1 max-w-2xl">
             Structured AI engineering path from Beginner fundamentals to Pro
-            tool-using agents, backed by an interactive module tutor.
+            tool-using agents. The tutor uses hosted AI when it is enabled.
           </p>
         </div>
 
@@ -92,6 +93,8 @@ export function SafariLearn({
           </div>
         </div>
       </div>
+
+      <HostedAiNotice />
 
       {/* Track Filter */}
       <div className="flex flex-wrap gap-2">
