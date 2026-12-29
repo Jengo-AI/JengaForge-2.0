@@ -35,9 +35,13 @@ the web key's intended API scope, and a completely separate production
 Firestore database and rule set. Deploy rules only to the verified project:
 
 ```sh
-firebase deploy --only firestore:rules \
+firebase deploy --only firestore:rules,storage \
   --project jengaforge-v2-production --config firebase.production.json
 ```
+
+Production rules also allow create-only waitlist signups at
+`/waitlist_signups/{id}` and deny client reads. Storage is unused and must stay
+deny-all. After deploy, confirm user B cannot read user A's context blocks.
 
 For Firebase Hosting, use the tested production build and this repo's dedicated
 config. The site is static; hosted inference and server-side API functions are

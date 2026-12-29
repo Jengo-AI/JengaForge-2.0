@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import { Check, Copy, Plus, Search, X } from "lucide-react";
 import { PromptListing } from "../../types/jenga";
 import { filterPromptCatalog, selectVisiblePrompt, type PromptCatalogFacets } from "../../lib/promptSokoCatalog";
+import { DemoPaymentNotice } from "../DemoPaymentNotice";
 
 interface PromptSokoProps {
   listings: PromptListing[];
@@ -32,6 +33,7 @@ export function PromptSoko({
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [unlockNote, setUnlockNote] = useState<string | null>(null);
 
   const [newTitle, setNewTitle] = useState("");
   const [newCategory, setNewCategory] =
@@ -45,6 +47,9 @@ export function PromptSoko({
     category, query: search, availability, sort,
   }), [listings, category, search, availability, sort]);
   const activeListing = selectVisiblePrompt(filtered, selectedId);
+  React.useEffect(() => {
+    setUnlockNote(null);
+  }, [activeListing?.id]);
 
   const resetFilters = () => {
     setCategory("All");
@@ -105,9 +110,11 @@ export function PromptSoko({
           className="px-4 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FFF6C9] transition-colors inline-flex items-center gap-2 whitespace-nowrap shrink-0"
         >
           {showCreate ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          <span>{showCreate ? "Close Form" : "List Prompt / Skill"}</span>
+          <span>{showCreate ? "Close Form" : "Add demo listing"}</span>
         </button>
       </div>
+
+      <DemoPaymentNotice action="PromptSoko unlocks are simulated." />
 
       {/* Create Listing Drawer */}
       {showCreate && (
@@ -116,7 +123,7 @@ export function PromptSoko({
           className="border-2 border-[#0A0A0A] rounded-[8px] bg-[#FFF6C9]/40 p-6 space-y-4"
         >
           <div className="font-display text-lg font-bold">
-            Publish to PromptSoko
+            Save a demo listing
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <input
@@ -178,7 +185,7 @@ export function PromptSoko({
               type="submit"
               className="px-5 py-2 bg-[#0A0A0A] text-[#FFD100] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:opacity-90"
             >
-              Ship Listing
+              Save demo listing
             </button>
           </div>
         </form>
@@ -356,7 +363,7 @@ export function PromptSoko({
               <div className="flex items-center justify-between pt-2 border-t border-[#DCDACF]">
                 <div className="tabular-nums">
                   <div className="font-mono text-[11px] text-[#6B6A63] uppercase">
-                    License Price
+                    Demo price · not charged
                   </div>
                   <div className="font-display text-xl font-bold">
                     KES {activeListing.priceKes.toLocaleString()}
@@ -373,13 +380,17 @@ export function PromptSoko({
                   </button>
                 ) : (
                   <button
-                    onClick={() => onPurchase(activeListing.id)}
+                    onClick={() => {
+                      onPurchase(activeListing.id);
+                      setUnlockNote("Demo unlock only. No payment was collected.");
+                    }}
                     className="px-5 py-2.5 bg-[#FFD100] text-[#0A0A0A] border-2 border-[#0A0A0A] rounded-[6px] text-sm font-semibold hover:bg-[#FFF6C9] transition-colors"
                   >
-                    Simulate Unlock
+                    Simulate demo unlock · no payment
                   </button>
                 )}
               </div>
+              {unlockNote && <p role="status" className="text-sm">{unlockNote}</p>}
             </>
           ) : (
             <p className="text-sm text-[#6B6A63]">

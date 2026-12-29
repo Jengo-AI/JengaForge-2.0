@@ -3,6 +3,9 @@
     "database": "(default)",
     "rules": "infrastructure/firestore.production.rules"
   },
+  "storage": {
+    "rules": "infrastructure/storage.production.rules"
+  },
   "emulators": {
     "firestore": {
       "host": "127.0.0.1",

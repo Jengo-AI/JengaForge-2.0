@@ -59,6 +59,10 @@ There is no live payment provider. Deploy the matching Firestore rules **only**
 to the intended V2 preview project after emulator verification. Do not point this
 preview at the existing JengaForge catalog's Firebase project.
 
+A Google API key was previously committed in git history. It is no longer in the
+working tree. Rotate or restrict that key in Google Cloud; see [`SECURITY.md`](./SECURITY.md)
+and [`LAUNCH_CHECKLIST.md`](./LAUNCH_CHECKLIST.md).
+
 ## Local Development & Scripts
 
 ```bash

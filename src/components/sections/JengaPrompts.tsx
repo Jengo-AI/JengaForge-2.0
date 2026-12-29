@@ -3,6 +3,7 @@ import { buildLocalPrompt, MEDIA_PRESETS } from "../../lib/creativeWorkbench";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { Loader2, Play, Sparkles, SplitSquareHorizontal } from "lucide-react";
+import { HostedAiNotice } from "../HostedAiNotice";
 
 export function JengaPrompts() {
   const [systemPrompt, setSystemPrompt] = useState(
@@ -145,6 +146,8 @@ export function JengaPrompts() {
           </button>
         </div>
       </div>
+
+      <HostedAiNotice />
 
       {/* Workbench */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

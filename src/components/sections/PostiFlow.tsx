@@ -2,6 +2,7 @@ import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { ArrowRight, Loader2, Plus, Sparkles } from "lucide-react";
 import { FunnelItem } from "../../types/jenga";
+import { HostedAiNotice } from "../HostedAiNotice";
 
 interface PostiFlowProps {
   items: FunnelItem[];
@@ -88,6 +89,8 @@ export function PostiFlow({
           move every asset cleanly from Idea to Shipped.
         </p>
       </div>
+
+      <HostedAiNotice />
 
       {/* Repurpose Studio */}
       <div className="border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5] space-y-4">

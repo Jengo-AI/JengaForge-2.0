@@ -40,6 +40,8 @@ import { KahawaPay } from "./components/sections/KahawaPay";
 import { PostiFlow } from "./components/sections/PostiFlow";
 import { isProductionRelease } from "./lib/firebase";
 import { useFirebaseAuth } from "./contexts/FirebaseContext";
+import { OnboardingPanel } from "./components/OnboardingPanel";
+import { hasCompletedOnboarding, markOnboardingComplete } from "./lib/onboarding";
 import {
   addUserChannel,
   addVibeComment,
@@ -108,6 +110,14 @@ export default function App() {
   const [ledger, setLedger] = useState<LedgerEntry[]>(INITIAL_LEDGER);
   const [funnelItems, setFunnelItems] = useState<FunnelItem[]>(INITIAL_FUNNEL);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(() =>
+    typeof window === "undefined" ? false : !hasCompletedOnboarding(window.localStorage)
+  );
+
+  const dismissOnboarding = () => {
+    markOnboardingComplete(window.localStorage);
+    setShowOnboarding(false);
+  };
 
   useEffect(() => {
     if (!isProductionRelease || !contextUser) return;
@@ -208,21 +218,58 @@ export default function App() {
   const ownedSkillsCount = hydratedListings.filter((l) => l.owned).length;
   const ledgerTotalKes = ledger.reduce((sum, tx) => sum + tx.amountKes, 0);
 
+  const recordLocalDemoLedger = (
+    description: string,
+    method: LedgerEntry["method"],
+    amountKes: number
+  ) => {
+    setLedger((prev) => [
+      {
+        id: `demo-${Date.now()}`,
+        date: "Today",
+        description,
+        payer: "Demo preview",
+        method,
+        amountKes,
+        status: "Simulated",
+      },
+      ...prev,
+    ]);
+  };
+
   // PromptSoko Handlers
   const handlePurchasePrompt = async (id: string) => {
     const target = hydratedListings.find((l) => l.id === id);
     if (!target || target.owned) return;
-    const activeUser = await requireSignedInUser("unlock PromptSoko skills");
-    if (!activeUser) return;
-    await purchasePromptListing(activeUser, target);
+    if (!user) {
+      setOwnedSkillIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      setListings((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, sales: item.sales + 1, owned: true } : item))
+      );
+      recordLocalDemoLedger(`Demo unlock · ${target.title}`, "PromptSoko", target.priceKes);
+      setNotice("Demo unlock only. No payment was collected.");
+      return;
+    }
+    await purchasePromptListing(user, target);
   };
 
   const handleAddListing = async (
     listing: Omit<PromptListing, "id" | "sales" | "owned">
   ) => {
-    const activeUser = await requireSignedInUser("publish to PromptSoko");
-    if (!activeUser) return;
-    await publishPromptListing(activeUser, listing);
+    if (!user) {
+      setListings((prev) => [
+        {
+          ...listing,
+          id: `ps-demo-${Date.now()}`,
+          sales: 0,
+          owned: true,
+        },
+        ...prev,
+      ]);
+      setNotice("Demo listing saved in this visit only. Nothing was published or sold.");
+      return;
+    }
+    await publishPromptListing(user, listing);
   };
 
   // SafariLearn Handler
@@ -338,9 +385,20 @@ export default function App() {
   const handleCreatePaymentLink = async (
     link: Omit<PaymentLink, "id" | "active" | "paymentsCount">
   ) => {
-    const activeUser = await requireSignedInUser("create KahawaPay links");
-    if (!activeUser) return;
-    await createPaymentLinkDoc(activeUser.uid, link);
+    if (!user) {
+      setPaymentLinks((prev) => [
+        {
+          ...link,
+          id: `kp-demo-${Date.now()}`,
+          active: true,
+          paymentsCount: 0,
+        },
+        ...prev,
+      ]);
+      setNotice("Demo checkout saved in this visit only. No payment provider is connected.");
+      return;
+    }
+    await createPaymentLinkDoc(user.uid, link);
   };
 
   const handleRecordPayment = async (
@@ -349,9 +407,17 @@ export default function App() {
   ) => {
     const target = paymentLinks.find((l) => l.id === linkId);
     if (!target) return;
-    const activeUser = await requireSignedInUser("run a demo checkout");
-    if (!activeUser) return;
-    await recordKahawaSimulation(activeUser.uid, target, method);
+    if (!user) {
+      setPaymentLinks((prev) =>
+        prev.map((link) =>
+          link.id === linkId ? { ...link, paymentsCount: link.paymentsCount + 1 } : link
+        )
+      );
+      recordLocalDemoLedger(`Demo checkout · ${target.title}`, method, target.amountKes);
+      setNotice("Demo checkout only. No payment was collected.");
+      return;
+    }
+    await recordKahawaSimulation(user.uid, target, method);
   };
 
   // PostiFlow Handlers
@@ -389,6 +455,7 @@ export default function App() {
             vibeCount={vibes.length}
             bookCount={books.length}
             ledgerTotalKes={ledgerTotalKes}
+            showWaitlist
           />
         );
       case "promptsoko":
@@ -495,11 +562,21 @@ export default function App() {
         <p className="mb-4 rounded border px-3 py-2 text-sm">
           Public beta. Sign in to save private JengaContext blocks with Google Firebase.
           {" "}Other workspaces use local examples or demos. Hosted AI, community publishing and real payments are off.
+          {" "}KahawaPay and PromptSoko amounts are demo previews. You have not paid.
           {" "}<a href="/privacy.html" className="underline">Privacy</a>
         </p>
       )}
+      {showOnboarding && (
+        <OnboardingPanel
+          onDismiss={dismissOnboarding}
+          onOpenContext={() => {
+            dismissOnboarding();
+            setActiveTool("jengacontext");
+          }}
+        />
+      )}
       {notice && (
-        <div className="mb-6 p-3.5 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[6px] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+        <div role="status" className="mb-6 p-3.5 border-2 border-[#0A0A0A] bg-[#FFF6C9] rounded-[6px] flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
           <span>{notice}</span>
           <div className="flex items-center gap-3">
             {!signedInUser && syncAvailable && <button

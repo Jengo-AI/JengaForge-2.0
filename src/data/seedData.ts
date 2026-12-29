@@ -28,11 +28,11 @@ export const JENGA_TOOLS: ToolMeta[] = [
     id: "promptsoko",
     index: "01",
     name: "PromptSoko",
-    tagline: "Prompt & agent skill marketplace",
+    tagline: "Demo prompt catalog",
     description:
-      "Buy, inspect, and sell production-tested system prompts, agent skills, and workflow packs.",
+      "Inspect sample prompts and simulate unlocks. No marketplace settlement or payment is collected.",
     stage: "Build",
-    status: "Live",
+    status: "Building",
   },
   {
     id: "safarilearn",
@@ -132,11 +132,11 @@ export const JENGA_TOOLS: ToolMeta[] = [
     id: "kahawapay",
     index: "11",
     name: "KahawaPay",
-    tagline: "Creator payment & tip rails",
+    tagline: "Demo checkout previews",
     description:
-      "Create M-Pesa and card checkout links for digital skills, workshops, and creator tips.",
+      "Preview M-Pesa and card checkout screens. No payment provider is connected and no funds move.",
     stage: "Grow & Get Paid",
-    status: "Shipped",
+    status: "Building",
   },
   {
     id: "postiflow",

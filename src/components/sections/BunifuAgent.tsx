@@ -2,6 +2,7 @@ import { buildManualPlan } from "../../lib/suiteGrowthTools";
 import { aiFetch } from "../../lib/aiFetch";
 import React, { useState } from "react";
 import { CheckSquare, Loader2, Play, Square } from "lucide-react";
+import { HostedAiNotice } from "../HostedAiNotice";
 
 interface AgentStep {
   title: string;
@@ -89,6 +90,8 @@ export function BunifuAgent() {
           work into reviewable steps. This workspace does not execute tasks or contact anyone.
         </p>
       </div>
+
+      <HostedAiNotice />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 border-2 border-[#0A0A0A] rounded-[8px] p-5 bg-[#FAF9F5] space-y-4">
