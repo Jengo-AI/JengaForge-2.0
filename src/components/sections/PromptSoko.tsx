@@ -1,13 +1,15 @@
 import { downloadGrowthJson, promptShortlist } from "../../lib/suiteGrowthTools";
 import React, { useMemo, useState } from "react";
-import { Check, Copy, Plus, Search, X } from "lucide-react";
+import { Check, Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { PromptListing } from "../../types/jenga";
 import { filterPromptCatalog, selectVisiblePrompt, type PromptCatalogFacets } from "../../lib/promptSokoCatalog";
 
 interface PromptSokoProps {
   listings: PromptListing[];
+  currentUserId?: string;
   onPurchase: (id: string) => void;
   onAddListing: (listing: Omit<PromptListing, "id" | "sales" | "owned">) => void;
+  onDeleteListing?: (id: string) => void;
 }
 
 const CATEGORIES: Array<"All" | PromptListing["category"]> = [
@@ -20,8 +22,10 @@ const CATEGORIES: Array<"All" | PromptListing["category"]> = [
 
 export function PromptSoko({
   listings,
+  currentUserId,
   onPurchase,
   onAddListing,
+  onDeleteListing,
 }: PromptSokoProps) {
   const [category, setCategory] = useState<"All" | PromptListing["category"]>("All");
   const [search, setSearch] = useState("");
@@ -31,6 +35,7 @@ export function PromptSoko({
     listings[0]?.id ?? null
   );
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
   const [newTitle, setNewTitle] = useState("");
@@ -52,6 +57,12 @@ export function PromptSoko({
     setAvailability("all");
     setSort("default");
   };
+
+  const isOwner = Boolean(
+    activeListing?.authorId &&
+      currentUserId &&
+      activeListing.authorId === currentUserId
+  );
 
   const handleCopy = async (text: string, id: string) => {
     try {
@@ -255,13 +266,17 @@ export function PromptSoko({
             return (
               <div
                 key={item.id}
-                onClick={() => setSelectedId(item.id)}
+                onClick={() => {
+                  setSelectedId(item.id);
+                  setConfirmDeleteId(null);
+                }}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setSelectedId(item.id);
+                    setConfirmDeleteId(null);
                   }
                 }}
                 className={`p-5 rounded-[8px] border-2 cursor-pointer transition-colors ${
@@ -307,8 +322,43 @@ export function PromptSoko({
           {activeListing ? (
             <>
               <div>
-                <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#6B6A63]">
-                  Skill Specification · {activeListing.category}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#6B6A63]">
+                    Skill Specification · {activeListing.category}
+                  </div>
+                  {isOwner && onDeleteListing && (
+                    confirmDeleteId === activeListing.id ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteListing(activeListing.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="px-2 py-1 bg-[#0A0A0A] text-[#FFD100] rounded-[4px] font-mono text-[10px] uppercase"
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 border border-[#0A0A0A] rounded-[4px] font-mono text-[10px] uppercase"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(activeListing.id)}
+                        className="inline-flex items-center gap-1 text-xs font-mono text-[#6B6A63] hover:text-[#0A0A0A]"
+                        title="Delete listing"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )
+                  )}
                 </div>
                 <h2 className="font-display text-2xl font-bold mt-1">
                   {activeListing.title}

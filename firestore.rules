@@ -89,6 +89,17 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidRoadmapProgress(data) {
+      return data.keys().hasAll(['uid', 'milestoneId', 'toolId', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'milestoneId', 'toolId', 'completed', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidId(data.milestoneId)
+        && data.toolId in ['promptsoko', 'safarilearn', 'jengaprompts', 'vizprompts', 'jengacontext', 'jengaui', 'vibeshare', 'bookshare', 'bunifuagent', 'datamambo', 'kahawapay', 'postiflow']
+        && data.completed is bool
+        && data.updatedAt == request.time;
+    }
+
     function isValidContextBlock(data) {
       return data.keys().hasAll(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'title', 'kind', 'weight', 'enabled', 'content', 'order', 'createdAt', 'updatedAt'])
@@ -285,6 +296,20 @@ service cloud.firestore {
           && isValidSafariProgress(incoming())
           && incoming().uid == existing().uid
           && incoming().lessonId == existing().lessonId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
+      }
+
+      match /roadmap_progress/{milestoneId} {
+        allow get: if isValidId(userId) && isValidId(milestoneId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(milestoneId) && isOwner(userId)
+          && isValidRoadmapProgress(incoming())
+          && incoming().milestoneId == milestoneId;
+        allow update: if isValidId(userId) && isValidId(milestoneId) && isOwner(userId)
+          && isValidRoadmapProgress(incoming())
+          && incoming().uid == existing().uid
+          && incoming().milestoneId == existing().milestoneId
+          && incoming().toolId == existing().toolId
           && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']);
       }
 

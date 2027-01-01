@@ -142,3 +142,5 @@ export interface FunnelItem {
   scheduledFor: string;
   coreCopy: string;
 }
+
+export type WorkspaceId = Exclude<ToolId, "overview">;

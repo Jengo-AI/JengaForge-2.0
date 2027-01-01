@@ -83,6 +83,35 @@
       },
       "required": ["uid", "lessonId", "completed", "updatedAt"]
     },
+    "RoadmapProgress": {
+      "title": "RoadmapProgress",
+      "description": "Completion record for a workspace production roadmap milestone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "milestoneId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toolId": {
+          "type": "string",
+          "enum": [
+            "promptsoko",
+            "safarilearn",
+            "jengaprompts",
+            "vizprompts",
+            "jengacontext",
+            "jengaui",
+            "vibeshare",
+            "bookshare",
+            "bunifuagent",
+            "datamambo",
+            "kahawapay",
+            "postiflow"
+          ]
+        },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "milestoneId", "toolId", "completed", "updatedAt"]
+    },
     "ContextBlockDoc": {
       "title": "ContextBlockDoc",
       "description": "Saved JengaContext engineering block.",
@@ -249,6 +278,10 @@
     "/users/{userId}/safari_progress/{lessonId}": {
       "schema": { "$ref": "#/entities/SafariProgress" },
       "description": "SafariLearn module completion records."
+    },
+    "/users/{userId}/roadmap_progress/{milestoneId}": {
+      "schema": { "$ref": "#/entities/RoadmapProgress" },
+      "description": "Production launch roadmap milestone checkoffs per workspace."
     },
     "/users/{userId}/context_blocks/{blockId}": {
       "schema": { "$ref": "#/entities/ContextBlockDoc" },

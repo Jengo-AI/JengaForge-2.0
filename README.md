@@ -13,10 +13,11 @@
 | [`docs/PRODUCTION.md`](./docs/PRODUCTION.md) | First Firebase-backed production release and isolation checks |
 | [`docs/VERCEL_PREVIEW.md`](./docs/VERCEL_PREVIEW.md) | Protected Vercel deployment and isolated Firebase setup |
 | [`docs/API_REFERENCE.md`](./docs/API_REFERENCE.md) | Request/response contracts and error codes for `/api/health` and `/api/ai/*` endpoints |
+| [`docs/ROADMAPS.md`](./docs/ROADMAPS.md) | Workspace production launch milestones and pilot cohort plans (Markdown-only, not rendered in the web app) |
 
 ---
 
-## The 12 Workspaces
+## The 14 Workspaces
 
 | # | Workspace | Stage | Purpose | AI / State Backing |
 |---|---|---|---|---|
@@ -24,7 +25,7 @@
 | 02 | **SafariLearn** | Build | Beginner-to-Pro AI curriculum | Progress tracking + `/api/ai/safari-tutor` |
 | 03 | **JengaPrompts** | Build | Prompt engineering & A/B studio | `/api/ai/prompt-studio` (`run`, `compare`, `optimize`) |
 | 04 | **VizPrompts Studio** | Build | Visual-to-visual remix studio | Multimodal `/api/ai/viz-remix` + SVG blueprint |
-| 05 | **JengaContext** | Build | Context stack compiler & auditor | `/api/ai/context-compile` + token budgeter |
+| 05 | **JengaContext** | Build | Context stack compiler & auditor | Private account sync in production + local export |
 | 06 | **JengaUI** | Build | UI/UX generator & TSX exporter | `/api/ai/jenga-ui` + sandboxed `iframe` preview |
 | 07 | **VibeShare KE** | Connect & Ship | Vibecoded & AI project network | Stateful feed, upvotes, and comment threads |
 | 08 | **BookShare KE** | Connect & Ship | Physical book hubs across Kenya | Hub filtering & peer swap tracking |
@@ -32,6 +33,8 @@
 | 10 | **DataMambo** | Grow & Get Paid | Social media metrics analyzer | Tabular metrics + `/api/ai/datamambo` |
 | 11 | **KahawaPay** | Grow & Get Paid | Creator payment links & ledger | Simulated checkout previews + demo KES ledger |
 | 12 | **PostiFlow** | Grow & Get Paid | Content distribution funnel | 4-stage pipeline + `/api/ai/postiflow` |
+| 13 | **Thumbnail Safi** | Build | Local 16:9 thumbnail preview & PNG export | Local-only browser canvas & metadata drafting |
+| 14 | **Workflow Stacks** | Connect & Ship | Reusable creator workflow checklists | Local v1 JSON import/export |
 
 ---
 
